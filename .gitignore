@@ -10,3 +10,4 @@ obj/
 node_modules/
 .svelte-kit/
 /site/build/
+/site/.wrangler/

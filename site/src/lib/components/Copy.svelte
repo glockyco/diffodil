@@ -9,7 +9,10 @@
 </script>
 
 <div class="box sheet">
-  <code>{text}</code>
+  <!-- A long address breaks after a slash. -->
+  <code
+    >{#each text.split(/(?<=\/)(?=\w)/) as part}{part}<wbr />{/each}</code
+  >
   <button type="button" onclick={copy} aria-label="Copy {label}">
     <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
   </button>
@@ -23,7 +26,8 @@
   }
   code {
     padding: 0.8rem 1rem;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    min-width: 0;
     line-height: 1.5;
   }
   button {
