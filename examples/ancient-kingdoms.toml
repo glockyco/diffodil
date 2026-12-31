@@ -1,5 +1,5 @@
-# Ancient Kingdoms, an IL2CPP game with a Mono server. The metadata of its client is too new to compare, so this names the
-# server. Copy it into the project as diffodil.toml and set root to ".".
+# Ancient Kingdoms, an IL2CPP game with a Mono server. The server is compared here, because only Mono builds have a C# diff.
+# Copy it into the project as diffodil.toml and set root to ".".
 root = "../../ancient-kingdoms-mods"
 
 [game]

@@ -74,7 +74,8 @@ Not linked (1). Read these too, since your files can still be affected:
 When the agent is done, you can read its notes about each change in `diffodil.done.json`.
 
 Run `diffodil guide` for all commands and settings. If your agent supports skills, you can also use
-the one in [`skills/diffodil`](skills/diffodil/SKILL.md).
+the one in
+[`skills/diffodil`](https://github.com/glockyco/diffodil/blob/main/skills/diffodil/SKILL.md).
 
 Don't publish the `.diffodil` folder, because there is code from the game in it. It is ignored by
 Git.

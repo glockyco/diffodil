@@ -7,7 +7,10 @@
     <Version>0.3.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>glockyco</Authors>
-    <Description>Shows what changed in a Unity game's code and data and which of our mods and texts depend on it.</Description>
+    <Description>Find out what changed in a Unity game's code and data after an update, and which of your mods, docs and wiki pages may be out of date.</Description>
+    <PackageProjectUrl>https://diffodil.glockyco.com</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/glockyco/diffodil</RepositoryUrl>
+    <PackageTags>unity;modding;il2cpp;harmony;diff</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageOutputPath>../../artifacts</PackageOutputPath>
