@@ -8,6 +8,7 @@ internal sealed partial record AppManifest(
     string AppId,
     string Name,
     string BuildId,
+    string InstallFolder,
     int StateFlags
 )
 {
@@ -32,7 +33,7 @@ internal sealed partial record AppManifest(
             throw new UserErrorException($"{path} has no usable build number: \"{build}\".");
         if (!int.TryParse(Value("StateFlags"), CultureInfo.InvariantCulture, out int flags))
             throw new UserErrorException($"{path} has unreadable StateFlags.");
-        return new AppManifest(Value("appid"), Value("name"), build, flags);
+        return new AppManifest(Value("appid"), Value("name"), build, Value("installdir"), flags);
     }
 
     public void RequireFinishedUpdate()
@@ -41,6 +42,25 @@ internal sealed partial record AppManifest(
             throw new UserErrorException(
                 $"Steam has not finished updating {Name} (StateFlags {StateFlags} instead of {FullyInstalled})."
             );
+    }
+
+    /// <summary>Fails for the folder of another game, whose code would be kept under this game's name.</summary>
+    public void RequireFolder(string gameDirectory)
+    {
+        // A dedicated server can be a folder inside the game's own.
+        for (
+            string? folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(gameDirectory));
+            folder is not null;
+            folder = Path.GetDirectoryName(folder)
+        )
+        {
+            if (Path.GetFileName(folder).Equals(InstallFolder, StringComparison.OrdinalIgnoreCase))
+                return;
+        }
+
+        throw new UserErrorException(
+            $"The manifest is for {Name}, which Steam installs in a folder named \"{InstallFolder}\", but the game folder is {gameDirectory}."
+        );
     }
 
     [GeneratedRegex(

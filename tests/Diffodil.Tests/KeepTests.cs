@@ -24,6 +24,7 @@ public sealed class KeepTests : IDisposable
             {
             	"appid"		"42"
             	"name"		"Test Game"
+            	"installdir"		"game"
             	"StateFlags"		"{{flags}}"
             	"buildid"		"{{build}}"
             	"InstalledDepots"
@@ -98,5 +99,28 @@ public sealed class KeepTests : IDisposable
         Assert.Throws<UserErrorException>(() => Keep("Extra"));
         Assert.Equal("code 1", File.ReadAllText(_folder.At("store", "100", "Assembly-CSharp.dll")));
         Assert.False(File.Exists(_folder.At("store", "100", "Extra.dll")));
+    }
+
+    [Fact]
+    public void RefusesTheManifestOfAnotherGame()
+    {
+        Directory.Move(_folder.At("game"), _folder.At("other"));
+        Assert.Throws<UserErrorException>(() =>
+            BuildKeeper.Keep(_folder.At("other"), _folder.At("app.acf"), _folder.At("store"), [])
+        );
+        Assert.False(Directory.Exists(_folder.At("store")));
+    }
+
+    [Fact]
+    public void KeepsClientAndServerApart()
+    {
+        Keep();
+        _folder.Write("game/client/GameAssembly.dll", "native");
+        _folder.Write("game/client/Game_Data/il2cpp_data/Metadata/global-metadata.dat", "metadata");
+        KeepResult KeepClient(string store) =>
+            BuildKeeper.Keep(_folder.At("game", "client"), _folder.At("app.acf"), store, []);
+        Assert.Throws<UserErrorException>(() => KeepClient(_folder.At("store")));
+        Assert.False(File.Exists(_folder.At("store", "100", "GameAssembly.dll")));
+        Assert.True(KeepClient(_folder.At("clients")).Added);
     }
 }

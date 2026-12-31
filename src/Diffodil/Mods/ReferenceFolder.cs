@@ -1,9 +1,12 @@
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using Diffodil.Builds;
 using Mono.Cecil;
 
 namespace Diffodil.Mods;
 
 /// <summary>The assemblies of one game version that a mod is checked against. It never looks into this computer's .NET.</summary>
-internal sealed class ReferenceFolder : IAssemblyResolver
+internal sealed partial class ReferenceFolder : IAssemblyResolver
 {
     private readonly Dictionary<string, string> _paths = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AssemblyDefinition> _loaded = new(StringComparer.Ordinal);
@@ -14,6 +17,7 @@ internal sealed class ReferenceFolder : IAssemblyResolver
         {
             if (!Directory.Exists(folder))
                 throw new UserErrorException($"The reference folder was not found: {folder}");
+            RequireCurrent(folder);
             foreach (
                 string path in Directory.GetFiles(folder, "*.dll").Order(StringComparer.Ordinal)
             )
@@ -22,6 +26,43 @@ internal sealed class ReferenceFolder : IAssemblyResolver
 
         if (_paths.Count == 0)
             throw new UserErrorException("The reference folders hold no DLL.");
+    }
+
+    /// <summary>
+    /// Fails when MelonLoader made its assemblies from another build than the installed one. It makes them when the game
+    /// starts, so after an update they describe the old game until then.
+    /// </summary>
+    private static void RequireCurrent(string folder)
+    {
+        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+        if (
+            Path.GetFileName(full) != "Il2CppAssemblies"
+            || Path.GetDirectoryName(full) is not { } loader
+        )
+            return;
+        string config = Path.Combine(
+            loader,
+            "Dependencies",
+            "Il2CppAssemblyGenerator",
+            "Config.cfg"
+        );
+        string game = Path.Combine(loader, "..", BuildFolder.NativeBinary);
+        if (!File.Exists(config) || !File.Exists(game))
+            return;
+        Match source = SourceHash().Match(File.ReadAllText(config));
+        using FileStream stream = File.OpenRead(game);
+        if (
+            source.Success
+            && !source
+                .Groups["hash"]
+                .Value.Equals(
+                    Convert.ToHexString(SHA512.HashData(stream)),
+                    StringComparison.OrdinalIgnoreCase
+                )
+        )
+            throw new UserErrorException(
+                $"{folder} is from another build than the installed game. Start the game once, so that MelonLoader makes the assemblies anew."
+            );
     }
 
     public bool Has(string assembly) => _paths.ContainsKey(assembly);
@@ -55,4 +96,10 @@ internal sealed class ReferenceFolder : IAssemblyResolver
         foreach (var assembly in _loaded.Values)
             assembly.Dispose();
     }
+
+    [GeneratedRegex(
+        """^GameAssemblyHash\s*=\s*"(?<hash>[0-9A-Fa-f]+)"\s*$""",
+        RegexOptions.Multiline | RegexOptions.ExplicitCapture
+    )]
+    private static partial Regex SourceHash();
 }

@@ -212,4 +212,75 @@ public sealed class ModCheckTests : IDisposable
         Assert.Empty(result.Problems);
         Assert.Equal(5, result.CannotCheck.Count);
     }
+
+    [Fact]
+    public void LeavesOutWhatNoGameUpdateBreaks()
+    {
+        var result = Check(
+            """
+            class Own
+            {
+                static int Grid(Npc[,] grid) { grid[0, 0] = null; var bytes = new byte[2, 2]; return bytes[1, 1]; }
+                static MethodInfo OfText() => typeof(string).GetMethod("GetMember");
+                static MethodInfo Later(Npc npc) { Console.Write(typeof(string)); return npc.GetType().GetMethod("Gone"); }
+            }
+            """
+        );
+        Assert.Empty(result.Problems);
+        Assert.Empty(result.CannotCheck);
+    }
+
+    [Fact]
+    public void TakesOnlyAConstantForAName()
+    {
+        var result = Check(
+            """
+            class Look
+            {
+                static FieldInfo Joined(string end) => AccessTools.Field(typeof(Npc), "se" + end);
+                static FieldInfo Either(bool first) => AccessTools.Field(typeof(Npc), first ? "secret" : "gone");
+                static MethodInfo Exact() => AccessTools.Method(typeof(Npc), "Lost", new[] { typeof(Boss) });
+            }
+            """
+        );
+        Assert.Equal(
+            ["Look.Exact: AccessTools.Method looks up Npc.Lost, which is missing"],
+            result.Problems
+        );
+        Assert.Equal(
+            [
+                "Look.Either: AccessTools.Field looks up a computed name of a type that only runs show",
+                "Look.Joined: AccessTools.Field looks up a computed name of Npc",
+            ],
+            result.CannotCheck
+        );
+    }
+
+    [Fact]
+    public void RefusesReferencesWithoutTheGame()
+    {
+        Check("class Use { int A(Npc npc) => npc.Level; }");
+        using ReferenceFolder references = new([_folder.At("loader")]);
+        Assert.Throws<UserErrorException>(() =>
+            ModCheck.Run(_folder.At("mod", "Mod.dll"), references)
+        );
+    }
+
+    [Fact]
+    public void RefusesAssembliesThatMelonLoaderMadeFromAnOlderBuild()
+    {
+        const string Assemblies = "game/MelonLoader/Il2CppAssemblies";
+        _folder.Compile(Assemblies, "Assembly-CSharp", Game);
+        _folder.Write("game/GameAssembly.dll", "build 1");
+        string hash = Convert.ToHexString(
+            System.Security.Cryptography.SHA512.HashData("build 1"u8)
+        );
+        _folder.Write(
+            "game/MelonLoader/Dependencies/Il2CppAssemblyGenerator/Config.cfg",
+            $"[Il2CppAssemblyGenerator]\nGameAssemblyHash = \"{hash}\"\n"
+        );
+        new ReferenceFolder([_folder.At(Assemblies)]).Dispose();
+        _folder.Write("game/GameAssembly.dll", "build 2");
+        Assert.Throws<UserErrorException>(() => new ReferenceFolder([_folder.At(Assemblies)]));
+    }
 }

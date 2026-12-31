@@ -1,4 +1,5 @@
 using System.Globalization;
+using Diffodil.Builds;
 using Mono.Cecil;
 
 namespace Diffodil.Mods;
@@ -31,6 +32,10 @@ internal sealed class ModCheck
         _references = references;
     }
 
+    private static readonly string GameAssembly = Path.GetFileNameWithoutExtension(
+        BuildFolder.MainAssembly
+    );
+
     public static ModCheckResult Run(string path, ReferenceFolder references)
     {
         if (!File.Exists(path))
@@ -50,6 +55,14 @@ internal sealed class ModCheck
 
         using (module)
         {
+            // Without the game's own code, almost everything would silently stay unchecked.
+            if (
+                !references.Has(GameAssembly)
+                && module.AssemblyReferences.Any(item => item.Name == GameAssembly)
+            )
+                throw new UserErrorException(
+                    $"{path} uses {GameAssembly}, which the reference folders don't have. Name the game's <name>_Data/Managed folder, or MelonLoader/Il2CppAssemblies for an IL2CPP game."
+                );
             ModCheck check = new(module, references);
             int members = check.CheckReferences();
             int hooks = check.CheckHooks();
@@ -84,7 +97,10 @@ internal sealed class ModCheck
         foreach (
             var member in _module
                 .GetMemberReferences()
-                .Where(member => IsReferenced(member.DeclaringType))
+                // The runtime itself makes the methods of an array, such as Get and Set.
+                .Where(member =>
+                    member.DeclaringType is not ArrayType && IsReferenced(member.DeclaringType)
+                )
         )
         {
             count++;
@@ -133,6 +149,14 @@ internal sealed class ModCheck
 
     private bool IsReferenced(TypeReference? type) =>
         type?.GetElementType().Scope is AssemblyNameReference scope && _references.Has(scope.Name);
+
+    /// <summary>Whether a type belongs to .NET, which no game update changes.</summary>
+    private static bool IsRuntime(TypeReference? type) =>
+        type?.GetElementType().Scope is AssemblyNameReference { Name: var name }
+        && (
+            name is "mscorlib" or "netstandard" or "System"
+            || name.StartsWith("System.", StringComparison.Ordinal)
+        );
 
     private int CheckHooks()
     {
@@ -337,7 +361,10 @@ internal sealed class ModCheck
         {
             bool isHarmony = !named.Api.StartsWith("Type.", StringComparison.Ordinal);
             // Lookups through .NET reflection often concern the mod itself or .NET.
-            if (isHarmony ? named.Type?.Scope == _module : !IsReferenced(named.Type))
+            if (
+                IsRuntime(named.Type)
+                || (isHarmony ? named.Type?.Scope == _module : !IsReferenced(named.Type))
+            )
                 continue;
             string source = ModNames.Source(named.Method);
             if (named.Type is null || named.Member is null || !IsReferenced(named.Type))

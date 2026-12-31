@@ -13,6 +13,7 @@ internal static class BuildKeeper
     )
     {
         var manifest = AppManifest.Read(manifestPath);
+        manifest.RequireFolder(gameDirectory);
         manifest.RequireFinishedUpdate();
         var install = GameInstall.Find(gameDirectory, assemblies);
         string target = Path.Combine(store, manifest.BuildId);
@@ -67,6 +68,13 @@ internal static class BuildKeeper
         if (known is not null && known.AppId != manifest.AppId)
             throw new UserErrorException(
                 $"{target} belongs to {known.Name}, not to {manifest.Name}."
+            );
+        string other = files.ContainsKey(BuildFolder.NativeBinary)
+            ? BuildFolder.MainAssembly
+            : BuildFolder.NativeBinary;
+        if (File.Exists(Path.Combine(target, other)))
+            throw new UserErrorException(
+                $"{target} already holds {other}, so it is the other one of the game's client and server. Keep each in a store of its own."
             );
         foreach (
             string path in Directory
