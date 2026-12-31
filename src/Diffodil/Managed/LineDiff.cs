@@ -8,11 +8,14 @@ internal static class LineDiff
 {
     private const int Context = 3;
 
-    /// <summary>The changed lines with a few lines around them. Skipped lines show as "@@".</summary>
+    /// <summary>
+    /// The changed lines with a few lines around them. Skipped lines show as "@@". A line that only moved to the right or left
+    /// counts as the same, because one new condition indents everything inside it.
+    /// </summary>
     public static string Unified(string[] before, string[] after)
     {
         var lines = InlineDiffBuilder
-            .Diff(string.Join('\n', before), string.Join('\n', after), ignoreWhiteSpace: false)
+            .Diff(string.Join('\n', before), string.Join('\n', after), ignoreWhiteSpace: true)
             .Lines;
         bool[] near = new bool[lines.Count];
         for (int index = 0; index < lines.Count; index++)

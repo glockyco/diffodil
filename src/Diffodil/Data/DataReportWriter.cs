@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Diffodil.Reports;
 
 namespace Diffodil.Data;
 
@@ -18,18 +19,18 @@ internal sealed class DataReportWriter(
     {
         Directory.CreateDirectory(folder);
         // The report holds the game's data, so keep Git away from it wherever it is written.
-        File.WriteAllText(Path.Combine(folder, ".gitignore"), "*\n");
+        PlainText.Write(Path.Combine(folder, ".gitignore"), "*\n");
         string tables = Path.Combine(folder, TableFolder);
         if (Directory.Exists(tables))
             Directory.Delete(tables, recursive: true);
         Directory.CreateDirectory(tables);
         foreach (var table in changes.Tables)
-            File.WriteAllText(
+            PlainText.Write(
                 Path.Combine(tables, FileName(table.Name)),
                 Join([$"# {table.Name}", "", .. Describe(table, int.MaxValue)])
             );
-        File.WriteAllText(Path.Combine(folder, "report.md"), Markdown());
-        File.WriteAllText(Path.Combine(folder, "report.json"), Data());
+        PlainText.Write(Path.Combine(folder, "report.md"), Markdown());
+        PlainText.Write(Path.Combine(folder, "report.json"), Data());
     }
 
     public string Summary() =>
@@ -77,6 +78,11 @@ internal sealed class DataReportWriter(
             lines,
             "Tables and columns that hold only nothing or 0 in both builds",
             changes.NeverFilled
+        );
+        Section(
+            lines,
+            "Columns with random IDs that each export makes anew, shown as * and not compared",
+            changes.GeneratedIds
         );
         return Join(lines);
     }
@@ -274,6 +280,7 @@ internal sealed class DataReportWriter(
                 texts = mentions,
                 tables = changes.Tables,
                 neverFilled = changes.NeverFilled,
+                generatedIds = changes.GeneratedIds,
             },
             Json.Options
         ) + "\n";

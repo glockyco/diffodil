@@ -18,7 +18,7 @@ internal sealed class ReportWriter(Report report, SourceDiff? source)
     {
         Directory.CreateDirectory(folder);
         // The report holds decompiled game code, so keep Git away from it wherever it is written.
-        File.WriteAllText(Path.Combine(folder, ".gitignore"), "*\n");
+        PlainText.Write(Path.Combine(folder, ".gitignore"), "*\n");
         string diffs = Path.Combine(folder, DiffFolder);
         if (Directory.Exists(diffs))
             Directory.Delete(diffs, recursive: true);
@@ -30,8 +30,8 @@ internal sealed class ReportWriter(Report report, SourceDiff? source)
                 .ToDictionary(group => group, group => Diff(group, source));
         if (source is not null)
             WriteDiffs(diffs, shown);
-        File.WriteAllText(Path.Combine(folder, "report.md"), Markdown(shown));
-        File.WriteAllText(Path.Combine(folder, "report.json"), Data(shown));
+        PlainText.Write(Path.Combine(folder, "report.md"), Markdown(shown));
+        PlainText.Write(Path.Combine(folder, "report.json"), Data(shown));
     }
 
     private static string Diff(ChangeGroup group, SourceDiff source) =>
@@ -51,7 +51,7 @@ internal sealed class ReportWriter(Report report, SourceDiff? source)
             StringBuilder text = new();
             foreach (var group in type)
                 text.Append(CultureInfo.InvariantCulture, $"=== {group.Title}\n{shown[group]}\n");
-            File.WriteAllText(Path.Combine(folder, DiffName(type.Key)), text.ToString());
+            PlainText.Write(Path.Combine(folder, DiffName(type.Key)), text.ToString());
         }
     }
 

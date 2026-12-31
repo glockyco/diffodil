@@ -121,6 +121,28 @@ public sealed class CodeCommandTests : IDisposable
     }
 
     [Fact]
+    public void LeavesOutLinesThatOnlyMovedToTheRight()
+    {
+        const string Body =
+            "System.Console.Write(1); System.Console.Write(2); System.Console.Write(3);";
+        _folder.Compile(
+            "builds/1",
+            "Assembly-CSharp",
+            $"public class Guild {{ public void Invite(bool open) {{ {Body} }} }}"
+        );
+        _folder.Compile(
+            "builds/2",
+            "Assembly-CSharp",
+            $"public class Guild {{ public void Invite(bool open) {{ if (open) {{ {Body} }} }} }}"
+        );
+        Assert.Equal(0, Run());
+        string diff = File.ReadAllText(_folder.At("out", "diffs", "Guild.diff"));
+        Assert.Contains("+\tif (open)", diff, StringComparison.Ordinal);
+        Assert.DoesNotContain("-\tSystem.Console", diff, StringComparison.Ordinal);
+        Assert.DoesNotContain("+\t\tConsole.Write", diff, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FindsWhatAModUsesPatchesAndNamesInStrings()
     {
         string harmony = _folder.Compile("loader", "0Harmony", HarmonyStub.Source);

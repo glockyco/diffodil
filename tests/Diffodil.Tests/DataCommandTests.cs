@@ -332,6 +332,60 @@ public sealed class DataCommandTests : IDisposable
         Assert.Equal(["fish: 0, 0, 1"], Tables());
     }
 
+    /// <summary>40 prefabs under random IDs, a reference to each, and the digest of its picture.</summary>
+    private static string Prefabs(int firstId, string planted = "") => $"""
+        CREATE TABLE prefabs(id TEXT PRIMARY KEY, title TEXT, picture TEXT);
+        CREATE TABLE spawns(prefab TEXT, place INTEGER, zone TEXT);
+        INSERT INTO prefabs SELECT printf('prefab:%032x:%d', {firstId} + icon, icon), 'Bear ' || icon, printf('%032x', icon) FROM items;
+        INSERT INTO spawns SELECT printf('prefab:%032x:%d', {firstId} + icon, icon), 0, 'Zone ' || icon FROM items;
+        {planted}
+        """;
+
+    [Fact]
+    public void LooksPastIdsThatEachExportMakesAnew()
+    {
+        _folder.Database("1.db", Game + Prefabs(5000));
+        Assert.Equal(
+            0,
+            Run(
+                Prefabs(
+                    9000,
+                    """
+                    UPDATE prefabs SET picture = printf('%032x', 77) WHERE title = 'Bear 1003';
+                    UPDATE spawns SET zone = 'Cave' WHERE zone = 'Zone 1004';
+                    """
+                )
+            )
+        );
+        // The digest of one picture still counts as a change.
+        Assert.Equal(["prefabs: 1, 0, 0", "spawns: 1, 0, 0"], Tables());
+        Assert.Equal(0, Data().GetProperty("renames").GetArrayLength());
+        Assert.Contains(
+            "not compared (2)\n\n- prefabs.id\n- spawns.prefab\n",
+            Report(),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void ShowsControlCodesAsNumbers()
+    {
+        Run(
+            "UPDATE items SET tooltip = 'a' || char(27) || '[2J' || char(8238) WHERE id = 'item:3';"
+        );
+        Assert.Contains("`a\\u001b[2J\\u202e`", Report(), StringComparison.Ordinal);
+        Assert.DoesNotContain('\u001b', Report());
+        Assert.Contains(
+            "a\u001b[2J\u202e",
+            Data()
+                .GetProperty("tables")[0]
+                .GetRawText()
+                .Replace("\\u001b", "\u001b", StringComparison.OrdinalIgnoreCase)
+                .Replace("\\u202e", "\u202e", StringComparison.OrdinalIgnoreCase),
+            StringComparison.Ordinal
+        );
+    }
+
     [Fact]
     public void ReadsAFolderOfJsonFiles()
     {

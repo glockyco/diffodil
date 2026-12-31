@@ -58,5 +58,6 @@ internal sealed record DataChanges(
     IReadOnlyList<string> NewColumns,
     IReadOnlyList<Rename> Renames,
     IReadOnlyList<TableChange> Tables,
-    IReadOnlyList<string> NeverFilled
+    IReadOnlyList<string> NeverFilled,
+    IReadOnlyList<string> GeneratedIds
 );

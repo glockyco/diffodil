@@ -141,7 +141,9 @@ It ends with exit code 2 when it can't compare at all, such as when both builds 
 ### Say what to leave out
 
 The order of rows and of the entries in a list doesn't count, nor does a difference below a
-millionth in a number. The rest of the noise depends on the export, so name it in the links file:
+millionth in a number. Random IDs that every export of a Unity project makes anew, such as GUIDs and
+`GlobalObjectId`, show as `*` and don't count either. The report names their columns. The rest of
+the noise depends on the export, so name it in the links file:
 
 ```toml
 [[data.ignore]]

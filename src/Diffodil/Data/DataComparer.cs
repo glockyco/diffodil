@@ -35,6 +35,7 @@ internal sealed class DataComparer
 
     private DataChanges Run()
     {
+        var generated = GeneratedIds.Hide(_older, _newer, _rules);
         DataTable[] before = [.. Counted(_older)];
         DataTable[] after = [.. Counted(_newer)];
         _problems.AddRange(
@@ -72,7 +73,8 @@ internal sealed class DataComparer
             ],
             [.. _renames.Where(rename => !Follows(rename))],
             [.. tables.Where(HasChanges)],
-            [.. columns.NeverFilled()]
+            [.. columns.NeverFilled()],
+            generated
         );
     }
 

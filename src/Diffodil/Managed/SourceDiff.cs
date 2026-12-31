@@ -31,7 +31,9 @@ internal sealed class SourceDiff(IReadOnlyList<string> references)
         string[] after = Source(change.New);
         if (
             change.Kind == ChangeKind.Changed
-            && before.SequenceEqual(after, StringComparer.Ordinal)
+            && before
+                .Select(line => line.Trim())
+                .SequenceEqual(after.Select(line => line.Trim()), StringComparer.Ordinal)
         )
         {
             before = Listing(change.Old!);
@@ -57,7 +59,14 @@ internal sealed class SourceDiff(IReadOnlyList<string> references)
         if (!_sources.TryGetValue(key, out var members))
             _sources[key] = members = DecompileType(member);
         return members.TryGetValue(member.Token, out string? text)
-            ? text.TrimEnd().ReplaceLineEndings("\n").Split('\n')
+            ?
+            [
+                .. text.TrimEnd()
+                    .ReplaceLineEndings("\n")
+                    .Split('\n')
+                    // The decompiler's own remarks hold places in the compiled code, which move with every edit.
+                    .Where(line => !line.AsSpan().TrimStart().StartsWith("//IL_")),
+            ]
             : Listing(member);
     }
 
