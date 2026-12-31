@@ -32,21 +32,33 @@ internal static partial class GeneratedIds
                 if (before.Count == 0)
                     continue;
                 var after = Find(current.Values(column));
-                int all = before.Count;
-                before.ExceptWith(after);
-                if (before.Count * 2 <= all)
-                    continue;
-                after.ExceptWith(Find(table.Values(column)));
-                replaced.Add(($"{table.Name}.{column}", before, after));
+                var (gone, added) = (Only(before, after), Only(after, before));
+                if (gone.Count * 2 <= before.Count)
+                {
+                    gone.RemoveWhere(id => !IsObject(id));
+                    added.RemoveWhere(id => !IsObject(id));
+                }
+
+                if (gone.Count > 0)
+                    replaced.Add(($"{table.Name}.{column}", gone, added));
             }
         }
 
-        var gone = replaced.SelectMany(item => item.Old).ToHashSet(StringComparer.Ordinal);
-        if (gone.Count < Many)
-            return [];
-        Replace(older, gone);
+        if (replaced.Sum(item => item.Old.Count(id => !IsObject(id))) < Many)
+            replaced.RemoveAll(item => !item.Old.Any(IsObject));
+        Replace(older, replaced.SelectMany(item => item.Old).ToHashSet(StringComparer.Ordinal));
         Replace(newer, replaced.SelectMany(item => item.New).ToHashSet(StringComparer.Ordinal));
         return [.. replaced.Select(item => item.Column).Order(StringComparer.Ordinal)];
+    }
+
+    /// <summary>Whether an ID is the place of an object in a scene, which changes when the scene is saved again.</summary>
+    private static bool IsObject(string id) => id.StartsWith("Global", StringComparison.Ordinal);
+
+    private static HashSet<string> Only(HashSet<string> ids, HashSet<string> others)
+    {
+        HashSet<string> only = new(ids, StringComparer.Ordinal);
+        only.ExceptWith(others);
+        return only;
     }
 
     private static HashSet<string> Find(IEnumerable<object?> values)

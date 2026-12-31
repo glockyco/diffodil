@@ -337,6 +337,16 @@ public sealed class DataComparisonTests : IDisposable
     }
 
     [Fact]
+    public void LooksPastThePlaceOfAnObjectInAScene()
+    {
+        const string Spawns =
+            "CREATE TABLE spawns(id INTEGER PRIMARY KEY, object TEXT); INSERT INTO spawns SELECT icon, printf('GlobalObjectId_V1-2-%032x-%d-0', 7, icon) FROM items;";
+        _folder.Database("1.db", Game + Spawns);
+        Run(Spawns + "UPDATE spawns SET object = replace(object, '-1003-', '-77-');");
+        Assert.Empty(_changes);
+    }
+
+    [Fact]
     public void ReadsAFolderOfJsonFiles()
     {
         const string Monsters = """
