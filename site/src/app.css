@@ -1,0 +1,112 @@
+@import "@fontsource-variable/literata/index.css";
+@import "@fontsource-variable/atkinson-hyperlegible-next/index.css";
+@import "@fontsource-variable/atkinson-hyperlegible-mono/index.css";
+
+/* Yellow marks what belongs to the reader and nothing else. Green is added, red is removed, always with + and -. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f6f1e4, #14191a);
+  --sheet: light-dark(#fdfaf2, #1b2122);
+  --ink: light-dark(#232b22, #e9e5d9);
+  --quiet: light-dark(#5d6456, #a3a899);
+  --line: light-dark(#d8cfb8, #353d3c);
+  --leaf: light-dark(#2c6238, #8cc294);
+  --brick: light-dark(#9c3524, #ea9a86);
+  --leaf-wash: light-dark(#e6efdc, #1d2f23);
+  --brick-wash: light-dark(#f8e3d8, #38231e);
+  --yours: light-dark(#f7cf46, #e0b52c);
+  --on-yours: #2a2205;
+  --serif: "Literata Variable", Georgia, serif;
+  --sans: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 1.0625rem/1.6 var(--sans);
+}
+h1,
+h2,
+h3 {
+  font-family: var(--serif);
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+  margin: 0;
+}
+h1 {
+  font-size: clamp(2.1rem, 5.2vw, 3.5rem);
+  letter-spacing: -0.02em;
+}
+h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  letter-spacing: -0.01em;
+}
+h3 {
+  font-size: 1.15rem;
+}
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+a {
+  color: inherit;
+  text-decoration-color: var(--leaf);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+a:hover {
+  color: var(--leaf);
+}
+:focus-visible {
+  outline: 3px solid var(--leaf);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+pre {
+  margin: 0;
+  overflow-x: auto;
+  line-height: 1.5;
+}
+.wrap {
+  width: min(72rem, 100% - 2.5rem);
+  margin-inline: auto;
+}
+.sheet {
+  background: var(--sheet);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+.quiet {
+  color: var(--quiet);
+}
+/* A place in the reader's files. */
+.yours {
+  background: var(--yours);
+  color: var(--on-yours);
+  padding: 0.1em 0.45em;
+  border-radius: 2px;
+  font-family: var(--mono);
+  font-size: 0.85em;
+  overflow-wrap: anywhere;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}

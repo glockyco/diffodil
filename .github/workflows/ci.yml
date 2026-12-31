@@ -20,6 +20,22 @@ jobs:
       - name: Run the pre-push gate
         run: nix develop --command lefthook run pre-push --force
 
+  site:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun run check
+
+      - run: bun run build
+
   # Checks the release-age gates that Renovate cannot.
   renovate-policy:
     uses: glockyco/renovate-config/.github/workflows/consumer.yml@edc8ab85eaab51b5dce98dcbbcf8851dc10b06e4 # v1.0.1
@@ -27,11 +43,12 @@ jobs:
   ci-success:
     name: CI Success
     if: always()
-    needs: [check, renovate-policy]
+    needs: [check, site, renovate-policy]
     runs-on: ubuntu-latest
     steps:
       - name: Require every check
         env:
           RESULT: ${{ needs.check.result }}
+          SITE_RESULT: ${{ needs.site.result }}
           POLICY_RESULT: ${{ needs.renovate-policy.result }}
-        run: test "$RESULT" = success && test "$POLICY_RESULT" = success
+        run: test "$RESULT" = success && test "$SITE_RESULT" = success && test "$POLICY_RESULT" = success

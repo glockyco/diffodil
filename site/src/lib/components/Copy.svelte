@@ -1,0 +1,52 @@
+<script lang="ts">
+  let { text, label }: { text: string; label: string } = $props();
+  let copied = $state(false);
+  async function copy() {
+    await navigator.clipboard.writeText(text);
+    copied = true;
+    setTimeout(() => (copied = false), 2000);
+  }
+</script>
+
+<div class="box sheet">
+  <code>{text}</code>
+  <button type="button" onclick={copy} aria-label="Copy {label}">
+    <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+  </button>
+</div>
+
+<style>
+  .box {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+  }
+  code {
+    padding: 0.8rem 1rem;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+  }
+  button {
+    flex: none;
+    min-width: 5.5rem;
+    border: 0;
+    border-left: 1px solid var(--line);
+    background: var(--ink);
+    color: var(--sheet);
+    font: 600 0.95rem var(--sans);
+    cursor: pointer;
+    border-radius: 0 2px 2px 0;
+  }
+  button:hover {
+    background: var(--leaf);
+  }
+  @media (max-width: 40rem) {
+    .box {
+      flex-direction: column;
+    }
+    button {
+      min-height: 2.75rem;
+      border-radius: 0 0 2px 2px;
+    }
+  }
+</style>

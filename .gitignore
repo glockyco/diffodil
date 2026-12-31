@@ -5,3 +5,8 @@ obj/
 
 # Reports hold decompiled game code.
 .diffodil/
+
+# Website
+node_modules/
+.svelte-kit/
+/site/build/

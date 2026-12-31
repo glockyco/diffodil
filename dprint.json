@@ -25,7 +25,10 @@
     "**/obj",
     "**/node_modules",
     "**/*-lock.json",
-    "**/.diffodil"
+    "**/.diffodil",
+    "site/build",
+    "site/.svelte-kit",
+    "site/src/lib/sample.json"
   ],
   "plugins": [
     "https://plugins.dprint.dev/json-0.21.3.wasm",

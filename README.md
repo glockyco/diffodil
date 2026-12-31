@@ -8,12 +8,23 @@ It only reads the game's files. It never starts or changes a game.
 
 ## Install
 
-Install the .NET 10 SDK, or enter the pinned environment with `nix develop`. Then, in a checkout:
+Let your agent do it. Tell it this in your project's folder:
+
+> Read https://diffodil.glockyco.com/get-started.md and set up Diffodil in this repository.
+
+Or install it yourself. On macOS (Apple silicon) and Linux (x64):
 
 ```bash
-dotnet pack src/Diffodil
-dotnet tool install --global Diffodil --add-source artifacts
+curl -fsSL https://diffodil.glockyco.com/install.sh | sh
 ```
+
+On Windows (x64), in PowerShell:
+
+```powershell
+irm https://diffodil.glockyco.com/install.ps1 | iex
+```
+
+Elsewhere, with the .NET 10 SDK: `dotnet tool install --global Diffodil`
 
 ## Use it
 
@@ -77,6 +88,9 @@ dotnet tool restore
 lefthook install
 dotnet test Diffodil.slnx
 ```
+
+The website is in `site/`. Run `bun install` and `bun run dev` there. Its guide page prints
+`src/Diffodil/guide.md`.
 
 The tests compile small classes, so the repository holds no game files. Add a case to
 `ControlledEditTests` or `DataComparisonTests` before you change what counts as a change.
