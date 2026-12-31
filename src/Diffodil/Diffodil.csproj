@@ -34,4 +34,19 @@
     <PackageReference Include="System.CommandLine" />
     <PackageReference Include="Tomlyn" />
   </ItemGroup>
+
+  <!-- See Startup/signals.c. -->
+  <Target
+    Name="CompileSignals"
+    BeforeTargets="LinkNative"
+    Condition="'$(PublishAot)' == 'true' and $(RuntimeIdentifier.StartsWith('osx'))"
+  >
+    <PropertyGroup>
+      <SignalsObject>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)signals.o</SignalsObject>
+    </PropertyGroup>
+    <Exec Command="clang -c -O2 -mmacosx-version-min=12.0 -o &quot;$(SignalsObject)&quot; Startup/signals.c" />
+    <ItemGroup>
+      <LinkerArg Include="&quot;$(SignalsObject)&quot;" />
+    </ItemGroup>
+  </Target>
 </Project>
