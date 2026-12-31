@@ -1,8 +1,9 @@
 # game-changes
 
 A command-line tool for people who maintain mods, wikis or databases for Unity games. After a game
-update it shows what changed in the game's code, and lists first what your own mods and texts depend
-on. It also checks that built mods still fit the new version.
+update it shows what changed in the game's code and in the data you extracted from it, and lists
+first what your own mods and texts depend on. It also checks that built mods still fit the new
+version.
 
 It reads files only. It never starts a game or changes an installation.
 
@@ -107,6 +108,58 @@ key are errors, because they would hide links.
 A citation of a Mirror command such as `CmdFishing` also covers `UserCode_CmdFishing`, which holds
 its code in the build.
 
+## Compare the extracted data
+
+```bash
+game-changes data \
+  variants/main/backups/build-27450925/database/erenshor-main-raw.sqlite \
+  variants/main/backups/build-27574246/database/erenshor-main-raw.sqlite \
+  --links game-changes.toml
+```
+
+Each build is a SQLite database or a folder of JSON files. Compare what you extracted before your
+own code processes it, or changes in that code show up as changes in the game. Keep the data of the
+old build, because an update can't be compared without it.
+
+The report goes to `.game-changes/data-<old>-<new>/`, or to the folder that you pass with `--out`.
+`report.md` starts with what needs a look and then lists the changed records, each with its name and
+with the old and new value of every field. `tables/` has a file for each table with all of its
+changes, and `report.json` has the same for other tools.
+
+| Section         | Content                                                                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Problems        | Tables and columns that are gone or lost their values, a table that lost a tenth of its rows or doubled, and tables that can't be compared                                           |
+| New values      | A value that is new in a column with at most 20 different texts, such as a new class, with every column that holds it. New tables and columns follow in their own list.              |
+| Renamed records | The same thing under another key or another name. Rows that refer to it by its key count as unchanged.                                                                               |
+| Texts           | The files of `[text]` in the links file that hold the name of a changed record or a key that no longer exists. Names of one word are left out, because they stand in too many texts. |
+| Changes         | The changed, new and gone records of each table                                                                                                                                      |
+| Never filled    | Tables and columns that hold nothing or 0 in both builds. A part of the export can have broken long ago.                                                                             |
+
+The command ends with exit code 1 when it finds a problem, also one that the game's update explains.
+It ends with exit code 2 when it can't compare at all, such as when both builds are the same export.
+
+### Say what to leave out
+
+The order of rows and of the entries in a list doesn't count, nor does a difference below a
+millionth in a number. The rest of the noise depends on the export, so name it in the links file:
+
+```toml
+[[data.ignore]]
+tables = ["ObjectHierarchy"]
+columns = ["*.Guid", "LootTablePoolSlots.Position"] # Table.Column, where * stands for any text
+reason = "Every export numbers the objects anew." # required
+
+[data.keys]
+item_class_requirements = ["item_id", "class_id"]
+```
+
+`data.keys` names the columns that tell the rows of a table apart. Without it the tool takes the
+table's primary key, the `id` of a JSON entry, or the first columns that are unique together. A rule
+that fits no table or column of either build is an error.
+
+When a key turns out to be only a row number, the tool reports the table as a problem and doesn't
+compare its rows.
+
 ## Check mods
 
 ```bash
@@ -150,6 +203,10 @@ IL2CPP game.
 - The compiler copies constants and enum numbers into a mod, so a mod that uses one has no link to
   it.
 - A change on a game's server is in no file and can't be seen.
+- The data comparison sees only what your export holds. A field that the export never read is
+  missing in both builds, and no report mentions it.
+- A text that states a number without the full name of its record has no link to it.
+- When a table has no key and no unique columns, a changed row shows as one gone and one new row.
 - An IL2CPP comparison was measured with the same Unity version on both sides. Expect many more
   false reports after a Unity upgrade.
 - IL2CPP support ends at metadata version 106, because the LibCpp2IL on NuGet reads no newer one.
@@ -158,7 +215,7 @@ IL2CPP game.
 
 ## Memory and time
 
-One comparison of two builds on an Apple M5 Pro:
+One comparison of the code of two builds on an Apple M5 Pro:
 
 | Game                     | Peak memory | Time       |
 | ------------------------ | ----------- | ---------- |
@@ -166,6 +223,14 @@ One comparison of two builds on an Apple M5 Pro:
 | Ancient Kingdoms, server | 0.4 GB      | 14 to 18 s |
 | Hoofprint Bay            | 0.5 GB      | 3 s        |
 | Afallon                  | 0.7 GB      | 7 s        |
+
+And of their data, with the links files in `examples/`:
+
+| Game                               | Rows in each build | Peak memory | Time     |
+| ---------------------------------- | ------------------ | ----------- | -------- |
+| Erenshor, raw database             | 80,133             | 0.2 GB      | 3 to 6 s |
+| Ancient Kingdoms, JSON export      | 16,287             | 0.2 GB      | 3 s      |
+| Ancient Kingdoms, built `.db` file | 118,553            | 0.4 GB      | 3 s      |
 
 The tool reads one IL2CPP build after the other and keeps only its digests. It stops when it needs
 more than 2 GB.
@@ -180,4 +245,5 @@ dotnet test GameChanges.slnx
 ```
 
 The tests compile small classes, so the repository holds no game files. `ControlledEditTests` has 39
-known edits that guard the comparison. Add a case there before you change what counts as a change.
+known edits that guard the comparison of code, and `DataCommandTests` plants each kind of change in
+a small database. Add a case there before you change what counts as a change.

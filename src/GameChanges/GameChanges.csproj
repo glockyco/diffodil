@@ -6,7 +6,7 @@
     <PackageId>GameChanges</PackageId>
     <Version>0.1.0</Version>
     <Authors>glockyco</Authors>
-    <Description>Shows what changed in a Unity game's code and which of our mods and texts depend on it.</Description>
+    <Description>Shows what changed in a Unity game's code and data and which of our mods and texts depend on it.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageOutputPath>../../artifacts</PackageOutputPath>
@@ -26,6 +26,7 @@
     <PackageReference Include="DiffPlex" />
     <PackageReference Include="ICSharpCode.Decompiler" />
     <PackageReference Include="Iced" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" />
     <PackageReference Include="Mono.Cecil" />
     <PackageReference Include="Samboy063.LibCpp2IL" />

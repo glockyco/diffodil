@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.Data.Sqlite;
 
 namespace GameChanges.Tests;
 
@@ -25,6 +26,21 @@ public sealed class TestFolder : IDisposable
         string full = At(path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         File.WriteAllText(full, text);
+        return full;
+    }
+
+    /// <summary>Creates a SQLite database from statements and returns the path.</summary>
+    public string Database(string path, string sql)
+    {
+        string full = At(path);
+        File.Delete(full);
+        using SqliteConnection connection = new($"Data Source={full};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+#pragma warning disable CA2100 // The tests write their own statements.
+        command.CommandText = sql;
+#pragma warning restore CA2100
+        command.ExecuteNonQuery();
         return full;
     }
 

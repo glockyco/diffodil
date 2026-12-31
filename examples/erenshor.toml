@@ -1,4 +1,5 @@
-# Where the Erenshor project names members of the game. Copy it into the project and set root to ".".
+# Where the Erenshor project names members of the game, and what to leave out of its data. Copy it into the project and set
+# root to ".".
 root = "../../erenshor-data-mining"
 
 # The comparison of code reads the release builds of the mods, so build them first.
@@ -24,3 +25,47 @@ member = "method"
 id = "id"
 tag = "code-fact:"
 only = { variants = "main" }
+
+# Compare the raw databases, variants/main/backups/build-<id>/database/erenshor-main-raw.sqlite. The clean ones also change
+# when the build code changes.
+[[data.ignore]]
+tables = ["ObjectHierarchy"]
+columns = [
+  "*.ObjectKey",
+  "*.ControllerObjectKey",
+  "*.SourceComponentKey",
+  "*.Guid",
+  "*.PrefabGuid",
+  "*.ModelKey",
+  "LootTableSources.StableKey",
+  "QuestActivationEffects.RecordKey",
+  "QuestActivationEffects.ListenerKey",
+  "*.ListenerObjectKey",
+  "*.TargetObjectKey",
+  "ScriptedTexts.TextKey",
+]
+reason = "Every export of the Unity project gives objects and prefabs other numbers."
+
+[[data.ignore]]
+columns = [
+  "*DBIndex",
+  "CharacterVendorItems.ItemSlot",
+  "ItemModelParts.Position",
+  "KnowledgeEntries.Position",
+  "LootTablePoolSlots.Position",
+  "WaterFishables.Position",
+  "ZoneAtlasEntries.AtlasIndex",
+]
+reason = "The place in a list of the game. A new entry moves the ones after it."
+
+[[data.ignore]]
+tables = ["KnowledgeEntryDrops"]
+reason = "Names an entry only by its place in KnowledgeEntries, which moves."
+
+[[data.ignore]]
+columns = ["Items.ResourceName"]
+reason = "Repeats the key."
+
+[[data.ignore]]
+columns = ["LootDrops.LootTableStableKey", "LootDrops.DropCountDistribution"]
+reason = "Repeats the character and what follows from the drop chance, which are in the same row."

@@ -1,10 +1,11 @@
+using GameChanges.Data;
 using Microsoft.Extensions.FileSystemGlobbing;
 using Tomlyn;
 using Tomlyn.Serialization;
 
 namespace GameChanges.Links;
 
-/// <summary>Says where a project names members of the game. All paths count from <c>root</c>.</summary>
+/// <summary>Says where a project names members of the game and how to read its data. All paths count from <c>root</c>.</summary>
 internal sealed class LinksFile
 {
     /// <summary>The project folder, seen from the links file.</summary>
@@ -12,6 +13,9 @@ internal sealed class LinksFile
     public FilePatterns? Mods { get; set; }
     public FilePatterns? Text { get; set; }
     public List<StructuredFiles> Structured { get; set; } = [];
+
+    /// <summary>How to read the project's extracted data.</summary>
+    public DataRules Data { get; set; } = new();
 
     [TomlExtensionData]
     public Dictionary<string, object?> Unknown { get; set; } = [];
@@ -38,6 +42,8 @@ internal sealed class LinksFile
             .. new[] { links.Mods, links.Text }
                 .Concat(links.Structured)
                 .SelectMany(patterns => patterns?.Unknown.Keys ?? Enumerable.Empty<string>()),
+            .. links.Data.Unknown.Keys,
+            .. links.Data.Ignore.SelectMany(rule => rule.Unknown.Keys),
         ];
         if (unknown.Length > 0)
             throw new UserErrorException($"{path} has unknown keys: {string.Join(", ", unknown)}");

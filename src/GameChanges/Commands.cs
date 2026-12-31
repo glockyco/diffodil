@@ -1,6 +1,7 @@
 using System.CommandLine;
 using GameChanges.Builds;
 using GameChanges.Comparison;
+using GameChanges.Data;
 using GameChanges.Mods;
 
 namespace GameChanges;
@@ -9,12 +10,13 @@ internal static class Commands
 {
     public static RootCommand Create() =>
         new(
-            "Shows what changed in a Unity game's code and which of our mods and texts depend on it."
+            "Shows what changed in a Unity game's code and data and which of our mods and texts depend on it."
         )
         {
             Keep(),
             Code(),
             Mods(),
+            Data(),
         };
 
     private static Command Keep()
@@ -172,6 +174,49 @@ internal static class Commands
                 }
 
                 return fits ? 0 : 1;
+            })
+        );
+        return command;
+    }
+
+    private static Command Data()
+    {
+        Argument<string> older = new("old")
+        {
+            Description = "The older build's data: a SQLite database or a folder of JSON files",
+        };
+        Argument<string> newer = new("new") { Description = "The newer build's data" };
+        Option<string?> links = new("--links")
+        {
+            Description = "A TOML file that says what to ignore in a project's data",
+        };
+        Option<string?> output = new("--out")
+        {
+            Description = "The report folder. Default: .game-changes/data-<old>-<new>",
+        };
+        Command command = new("data", "Compare the extracted data of two builds")
+        {
+            older,
+            newer,
+            links,
+            output,
+        };
+        command.SetAction(parsed =>
+            Guard(() =>
+            {
+                var (changes, folder, summary) = DataCommand.Run(
+                    new DataOptions(
+                        parsed.GetRequiredValue(older),
+                        parsed.GetRequiredValue(newer),
+                        parsed.GetValue(links),
+                        parsed.GetValue(output)
+                    )
+                );
+                Console.WriteLine(summary);
+                Console.WriteLine($"Report: {Path.Combine(folder, "report.md")}");
+                foreach (string problem in changes.Problems)
+                    Console.Error.WriteLine($"problem: {problem}");
+                return changes.Problems.Count == 0 ? 0 : 1;
             })
         );
         return command;

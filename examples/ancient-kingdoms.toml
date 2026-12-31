@@ -1,4 +1,5 @@
-# Where the Ancient Kingdoms project names members of the game. Copy it into the project and set root to ".".
+# Where the Ancient Kingdoms project names members of the game, and what to leave out of its data. Copy it into the project
+# and set root to ".".
 root = "../../ancient-kingdoms-mods"
 
 [mods]
@@ -13,3 +14,8 @@ files = [
   "website/src/**/*.ts",
 ]
 exclude = ["**/tests/**"]
+
+# Compare the exported sessions, exported-data/sessions/<session>. compendium.db numbers many of its rows anew in each build.
+[[data.ignore]]
+tables = ["manifest", "manifest.files"]
+reason = "Times and checksums of the export."
