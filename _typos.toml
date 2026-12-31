@@ -1,6 +1,8 @@
 [files]
 extend-exclude = [
   "site/src/lib/sample.json",
+  "vendor/",
+  "THIRD-PARTY-NOTICES.txt",
   "**/*.lock",
   "**/bin/",
   "**/obj/",

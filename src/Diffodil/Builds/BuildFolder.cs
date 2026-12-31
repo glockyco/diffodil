@@ -71,7 +71,7 @@ internal sealed record BuildFolder(
     private static BuildFolder? OpenGame(string folder, GameRules game)
     {
         static bool IsGame(string folder) =>
-            Directory.Exists(folder) && Directory.EnumerateDirectories(folder, "*_Data").Any();
+            Directory.Exists(folder) && GameInstall.DataFolders(folder).Any();
 
         string part = System.IO.Path.Combine(folder, game.Folder ?? "");
         string code = IsGame(part) ? part : folder;

@@ -61,11 +61,13 @@ public sealed class KeepTests : IDisposable
         Assert.False(Keep("Extra").Added);
     }
 
-    [Fact]
-    public void KeepsBothFilesOfAnIl2CppGame()
+    [Theory]
+    [InlineData("game/Game_Data")]
+    [InlineData("game")] // Unity 7
+    public void KeepsBothFilesOfAnIl2CppGame(string parent)
     {
         _folder.Write("game/GameAssembly.dll", "native");
-        _folder.Write("game/Game_Data/il2cpp_data/Metadata/global-metadata.dat", "metadata");
+        _folder.Write($"{parent}/il2cpp_data/Metadata/global-metadata.dat", "metadata");
         Keep();
         Assert.Equal(
             ["GameAssembly.dll", "global-metadata.dat"],

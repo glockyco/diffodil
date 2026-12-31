@@ -6,6 +6,15 @@ and which of your files may be out of date.
 
 Diffodil only reads the game's files. It doesn't change them or start the game.
 
+## Why I made it
+
+I make databases, maps and mods for a few games, and you can find most of them on
+[compendiums.org](https://compendiums.org/). These games are updated a lot, and every time I had to
+find out which of my pages and mods were out of date. I kept missing things. After one update of
+Ancient Kingdoms, I corrected a rule on the website and only noticed almost two months later that
+the old one was still in my mod. Diffodil is meant to help with that, and maybe it's useful for your
+project too.
+
 ## Install
 
 Paste this into your coding agent:
@@ -74,13 +83,11 @@ Git.
 ## Supported games
 
 Mono games work best, because you get a C# diff of every change. For IL2CPP games, there is only a
-list of methods that may have changed, and about half of them were false alarms in tests with one
-game. If there is a `GameAssembly.dll` in the game's folder, it's IL2CPP.
+list of methods that may have changed, and about half of them were false alarms in tests with three
+updates of one game. If there is a `GameAssembly.dll` in the game's folder, it's IL2CPP.
 
 You can check your mods either way. For an IL2CPP game, start the updated game once with MelonLoader
 or BepInEx first.
-
-The code of IL2CPP games with metadata version 107 or newer can't be compared yet.
 
 Comparing a large game takes up to half a minute and 0.7 GB of memory.
 
@@ -92,6 +99,9 @@ dotnet tool restore
 lefthook install
 dotnet test Diffodil.slnx
 ```
+
+A part of [Cpp2IL](https://github.com/SamboyCoding/Cpp2IL) is included in `vendor/Cpp2IL`, because
+there is no release yet that can read the newest Unity versions.
 
 The website is in `site/`. Run `bun install` and `bun run dev` there. To change the guide page, edit
 `src/Diffodil/guide.md`.

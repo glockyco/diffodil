@@ -222,9 +222,7 @@ internal sealed class Checker
         )
         {
             folders.AddRange(
-                Directory
-                    .GetDirectories(game, "*_Data")
-                    .Select(data => Path.Combine(data, "Managed"))
+                GameInstall.DataFolders(game).Select(data => Path.Combine(data, "Managed"))
             );
             folders.AddRange(Loaders.Select(loader => Path.Combine(game, loader)));
         }

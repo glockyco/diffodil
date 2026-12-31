@@ -10,7 +10,6 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.FileSystemGlobbing" Version="11.0.1" />
     <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
-    <PackageVersion Include="Samboy063.LibCpp2IL" Version="2022.1.0-pre-release.21" />
     <PackageVersion Include="System.CommandLine" Version="3.0.1" />
     <PackageVersion Include="Tomlyn" Version="2.11.6" />
   </ItemGroup>

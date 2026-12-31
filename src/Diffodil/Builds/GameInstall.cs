@@ -10,17 +10,22 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
     {
         if (!Directory.Exists(gameDirectory))
             throw new UserErrorException($"The game folder was not found: {gameDirectory}");
-        string[] dataFolders = Directory.GetDirectories(gameDirectory, "*_Data");
+        string[] dataFolders = [.. DataFolders(gameDirectory)];
         if (dataFolders is not [string data])
             throw new UserErrorException(
                 $"Expected one folder ending in _Data in {gameDirectory}, but found {dataFolders.Length}."
             );
 
         string native = Path.Combine(gameDirectory, BuildFolder.NativeBinary);
-        string metadata = Path.Combine(data, "il2cpp_data", "Metadata", BuildFolder.NativeMetadata);
+        string[] metadataFolders = [data, gameDirectory]; // Since Unity 7, il2cpp_data lies beside the program.
+        string? metadata = metadataFolders
+            .Select(folder =>
+                Path.Combine(folder, "il2cpp_data", "Metadata", BuildFolder.NativeMetadata)
+            )
+            .FirstOrDefault(File.Exists);
         string managed = Path.Combine(data, "Managed");
         List<string> files = [];
-        if (File.Exists(native) && File.Exists(metadata))
+        if (File.Exists(native) && metadata is not null)
         {
             if (assemblies.Count > 0)
                 throw new UserErrorException("--assembly works only for a Mono game.");
@@ -49,6 +54,14 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
 
         return new GameInstall(files, ReadUnityVersion(Path.Combine(data, "globalgamemanagers")));
     }
+
+    /// <summary>The folders such as Game_Data. Unity 7 puts il2cpp_data beside them, which is another thing.</summary>
+    public static IEnumerable<string> DataFolders(string gameDirectory) =>
+        Directory
+            .EnumerateDirectories(gameDirectory, "*_Data")
+            .Where(folder =>
+                !Path.GetFileName(folder).Equals("il2cpp_data", StringComparison.OrdinalIgnoreCase)
+            );
 
     /// <summary>Unity writes its version near the start of the file.</summary>
     private static string? ReadUnityVersion(string path)

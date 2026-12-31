@@ -15,8 +15,25 @@ internal enum MemberKind
 /// <summary>Identifies one member across builds. Overloads differ in their signature.</summary>
 internal sealed record MemberKey(string Type, string Name, MemberKind Kind, string Signature);
 
-/// <summary>One machine code function: its digest without field offsets, and those offsets in order.</summary>
-internal sealed record NativeFunction(string Digest, IReadOnlyList<long> Offsets);
+/// <summary>One machine code function: its digest without field offsets and calls, and those in order.</summary>
+internal sealed record NativeFunction(
+    string Digest,
+    IReadOnlyList<long> Offsets,
+    IReadOnlyList<NativeCall> Calls
+);
+
+/// <summary>
+/// A function that is called. The linker merges methods with the same code, so it can have several names. Where one
+/// has no name, the shapes of the code are compared.
+/// </summary>
+internal sealed record NativeCall(IReadOnlySet<string> Names, string Shape)
+{
+    /// <summary>Which methods are merged differs between builds, so one common name is enough.</summary>
+    public bool IsSame(NativeCall other) =>
+        Names.Count == 0 || other.Names.Count == 0
+            ? Shape == other.Shape
+            : Names.Overlaps(other.Names);
+}
 
 /// <summary>One type or member of a game build.</summary>
 internal sealed record Member(MemberKey Key, string Declaration, string Body)

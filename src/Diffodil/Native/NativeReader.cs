@@ -15,18 +15,18 @@ namespace Diffodil.Native;
 /// </summary>
 internal sealed partial class NativeReader
 {
+    private readonly LibCpp2IlContext _game;
     private readonly NativeImage _image;
-    private readonly Dictionary<ulong, string> _shapes = [];
+    private readonly Dictionary<ulong, NativeCall> _calls = [];
 
-    /// <summary>LibCpp2IL keeps one game loaded for the whole program, so read a build completely before the next.</summary>
-    public NativeReader(byte[] binary)
+    public NativeReader(byte[] binary, LibCpp2IlContext game)
     {
+        _game = game;
         _image = new NativeImage(
             binary,
-            LibCpp2IlMain
-                .TheMetadata!.methodDefs.Select(method => method.MethodPointer)
+            game.Metadata.methodDefs.Select(method => method.MethodPointer)
                 .Where(address => address != 0)
-                .Concat(LibCpp2IlMain.Binary!.ConcreteGenericImplementationsByAddress.Keys)
+                .Concat(game.Binary.ConcreteGenericImplementationsByAddress.Keys)
         );
     }
 
@@ -40,41 +40,82 @@ internal sealed partial class NativeReader
     {
         var code = Decode(address);
         Dictionary<ulong, int> positions = new(code.Count);
+        int count = 0;
         foreach (var instruction in code)
-            positions[instruction.IP] = positions.Count;
+        {
+            positions[instruction.IP] = count;
+            if (instruction.Mnemonic != Mnemonic.Nop)
+                count++;
+        }
+
         HashSet<ulong> tables =
         [
             .. code.Select(instruction => Table(instruction)).Where(table => table != 0),
         ];
 
-        List<long> offsets = [];
+        Function function = new(positions, tables, UsesFramePointer(code));
         StringBuilder text = new();
-        foreach (var instruction in code)
+        // The compiler fills gaps with Nop.
+        foreach (var instruction in code.Where(item => item.Mnemonic != Mnemonic.Nop))
         {
             int start = text.Length;
-            text.Append(instruction.Mnemonic);
+            bool isFieldAddress = IsFieldAddress(instruction, out long field);
+            text.Append(isFieldAddress ? Mnemonic.Add : instruction.Mnemonic);
             if (instruction.HasLockPrefix)
                 text.Append(" lock");
             if (instruction.HasRepPrefix)
                 text.Append(" rep");
-            for (int operand = 0; operand < instruction.OpCount; operand++)
-                text.Append(' ').Append(Operand(instruction, operand, positions, tables, offsets));
+            if (isFieldAddress)
+            {
+                text.Append(' ').Append(instruction.Op0Register).Append(" offset");
+                function.Offsets.Add(field);
+            }
+            else
+            {
+                for (int operand = 0; operand < instruction.OpCount; operand++)
+                    text.Append(' ').Append(Operand(instruction, operand, function));
+            }
+
             // The compiler numbers coroutines and lambdas across the type, so a new one renames the others.
             string line = text.ToString(start, text.Length - start);
             text.Length = start;
             text.Append(GeneratedNumber().Replace(line, "__")).Append('\n');
         }
 
-        return new NativeFunction(Hash(text.ToString()), offsets);
+        return new NativeFunction(Hash(text.ToString()), function.Offsets, function.Calls);
     }
 
-    private string Operand(
-        in Instruction instruction,
-        int operand,
-        Dictionary<ulong, int> positions,
-        HashSet<ulong> tables,
-        List<long> offsets
-    )
+    /// <summary>Whether an instruction goes from an object to one of its fields, such as a struct.</summary>
+    private static bool IsFieldAddress(in Instruction instruction, out long offset)
+    {
+        offset = 0;
+        if (
+            instruction.OpCount != 2
+            || instruction.Mnemonic is not (Mnemonic.Add or Mnemonic.Sub)
+            || !instruction.Op0Register.IsGPR64()
+            || instruction.Op0Register == Register.RSP
+            || !IsImmediate(instruction.Op1Kind)
+        )
+            return false;
+        offset = (long)instruction.GetImmediate(1);
+        // The compiler writes "add 80h" as "sub -80h", which is shorter.
+        if (instruction.Mnemonic == Mnemonic.Sub)
+            offset = -offset;
+        return offset > 0;
+    }
+
+    /// <summary>RBP holds the place of the local variables in some functions and any value in the others.</summary>
+    private static bool UsesFramePointer(List<Instruction> code) =>
+        code.Exists(instruction =>
+            instruction.Op0Kind == OpKind.Register
+            && instruction.Op0Register == Register.RBP
+            && (
+                instruction.Mnemonic == Mnemonic.Lea
+                || (instruction.Mnemonic == Mnemonic.Mov && instruction.Op1Register == Register.RSP)
+            )
+        );
+
+    private string Operand(in Instruction instruction, int operand, Function function)
     {
         var kind = instruction.GetOpKind(operand);
         switch (kind)
@@ -82,13 +123,14 @@ internal sealed partial class NativeReader
             case OpKind.Register:
                 return instruction.GetOpRegister(operand).ToString();
             case OpKind.NearBranch16 or OpKind.NearBranch32 or OpKind.NearBranch64:
-                return positions.TryGetValue(instruction.NearBranchTarget, out int target)
-                    ? $"@{target}"
-                    : FunctionName(instruction.NearBranchTarget);
+                if (function.Positions.TryGetValue(instruction.NearBranchTarget, out int target))
+                    return $"@{target}";
+                function.Calls.Add(Call(instruction.NearBranchTarget));
+                return "function";
             case OpKind.Memory when instruction.IsIPRelativeMemoryOperand:
-                return $"[{Data(instruction)}]";
+                return $"[{Data(instruction, function.Calls)}]";
             case OpKind.Memory:
-                return $"{instruction.MemorySize}[{instruction.MemoryBase}+{instruction.MemoryIndex}*{instruction.MemoryIndexScale}+{Displacement(instruction, positions, tables, offsets)}]";
+                return $"{instruction.MemorySize}[{instruction.MemoryBase}+{instruction.MemoryIndex}*{instruction.MemoryIndexScale}+{Displacement(instruction, function)}]";
             default:
                 return IsImmediate(kind)
                     ? instruction.GetImmediate(operand).ToString("x", CultureInfo.InvariantCulture)
@@ -96,27 +138,23 @@ internal sealed partial class NativeReader
         }
     }
 
-    private string Displacement(
-        in Instruction instruction,
-        Dictionary<ulong, int> positions,
-        HashSet<ulong> tables,
-        List<long> offsets
-    )
+    private string Displacement(in Instruction instruction, Function function)
     {
         ulong table = Table(instruction);
-        if (table != 0 && !positions.ContainsKey(table))
-            return "table " + string.Join(',', TableEntries(instruction, table, positions, tables));
+        if (table != 0 && !function.Positions.ContainsKey(table))
+            return "table " + string.Join(',', TableEntries(instruction, table, function));
         long displacement =
             instruction.MemoryDisplSize == 4
                 ? (int)instruction.MemoryDisplacement64
                 : (long)instruction.MemoryDisplacement64;
         if (
-            instruction.MemoryBase is Register.RSP or Register.RBP
+            instruction.MemoryBase == Register.RSP
+            || (instruction.MemoryBase == Register.RBP && function.HasFramePointer)
             || instruction.MemoryDisplSize == 0
         )
             return displacement.ToString("x", CultureInfo.InvariantCulture);
         // Usually the offset of a field, which moves when the class gets another one. LayoutMoves judges it.
-        offsets.Add(displacement);
+        function.Offsets.Add(displacement);
         return "offset";
     }
 
@@ -136,18 +174,13 @@ internal sealed partial class NativeReader
         return relative >= smallestAddress && _image.IsCode(address) ? address : 0;
     }
 
-    private IEnumerable<int> TableEntries(
-        Instruction instruction,
-        ulong table,
-        Dictionary<ulong, int> positions,
-        HashSet<ulong> tables
-    )
+    private IEnumerable<int> TableEntries(Instruction instruction, ulong table, Function function)
     {
         const byte padding = 0xCC;
         int size = instruction.MemorySize.GetSize();
         for (
             ulong address = table;
-            address == table || !tables.Contains(address);
+            address == table || !function.Tables.Contains(address);
             address += (ulong)size
         )
         {
@@ -156,7 +189,12 @@ internal sealed partial class NativeReader
                 yield break;
             if (size == 4)
             {
-                if (!positions.TryGetValue(_image.Base + _image.ReadUInt32(offset), out int target))
+                if (
+                    !function.Positions.TryGetValue(
+                        _image.Base + _image.ReadUInt32(offset),
+                        out int target
+                    )
+                )
                     yield break;
                 yield return target;
             }
@@ -212,16 +250,36 @@ internal sealed partial class NativeReader
         return code;
     }
 
-    /// <summary>The name of a called method. Shared code of generics and Unity's own functions have none, so their shape stands for them.</summary>
-    private string FunctionName(ulong address)
+    /// <summary>The names and the shape of a called function. Unity's own functions have no name.</summary>
+    private NativeCall Call(ulong address)
     {
-        if (
-            LibCpp2IlMain.GetManagedMethodImplementationsAtAddress(address) is [var only]
-            && !LibCpp2IlMain.Binary!.ConcreteGenericImplementationsByAddress.ContainsKey(address)
-        )
-            return $"{TypeName(only.DeclaringType)}::{Signature(only)}";
-        if (_shapes.TryGetValue(address, out string? shape))
-            return shape;
+        if (_calls.TryGetValue(address, out var known))
+            return known;
+        var methods = _game.GetManagedMethodImplementationsAtAddress(address) ?? [];
+        var generics = _game.Binary.ConcreteGenericImplementationsByAddress.GetValueOrDefault(
+            address,
+            []
+        );
+        // The code of the game's own generic methods isn't compared, so a change has to show where they are called.
+        bool isShape = generics.Exists(item =>
+            item.DeclaringType.DeclaringAssembly?.Name == NativeBuilds.GameImage
+        );
+        HashSet<string> names = isShape
+            ? []
+            :
+            [
+                .. methods
+                    .Concat(generics.Select(item => item.BaseMethod))
+                    .Select(method => GeneratedNumber().Replace(MethodName(method), "__")),
+            ];
+        return _calls[address] = new NativeCall(names, Shape(address));
+    }
+
+    private static string MethodName(Il2CppMethodDefinition method) =>
+        $"{TypeName(method.DeclaringType)}::{Signature(method)}";
+
+    private string Shape(ulong address)
+    {
         if (_image.Offset(address) < 0)
             return "outside";
         StringBuilder text = new();
@@ -233,7 +291,7 @@ internal sealed partial class NativeReader
             text.Append(';');
         }
 
-        return _shapes[address] = "function " + Hash(text.ToString());
+        return Hash(text.ToString());
     }
 
     private static string Shape(in Instruction instruction, int operand)
@@ -251,7 +309,7 @@ internal sealed partial class NativeReader
         };
     }
 
-    private string Data(in Instruction instruction)
+    private string Data(in Instruction instruction, List<NativeCall> calls)
     {
         ulong address = instruction.IPRelativeMemoryAddress;
         int size = instruction.MemorySize.GetSize();
@@ -265,9 +323,13 @@ internal sealed partial class NativeReader
                 : "global";
         if (
             _image.StartsFunction(address)
-            || LibCpp2IlMain.GetManagedMethodImplementationsAtAddress(address) is not null
+            || _game.GetManagedMethodImplementationsAtAddress(address) is not null
         )
-            return "&" + FunctionName(address);
+        {
+            calls.Add(Call(address));
+            return "&function";
+        }
+
         if (instruction.Mnemonic is Mnemonic.Call or Mnemonic.Jmp)
             return _image.ImportName(address);
         int offset = _image.Offset(address);
@@ -290,15 +352,14 @@ internal sealed partial class NativeReader
     }
 
     /// <summary>The type, method, field or text that a slot of IL2CPP's metadata stands for.</summary>
-    private static string MetadataName(ulong address)
+    private string MetadataName(ulong address)
     {
-        var usage = LibCpp2IlMain.GetAnyGlobalByAddress(address);
+        var usage = _game.GetAnyGlobalByAddress(address);
         if (usage is not { IsValid: true })
             return "global";
         return usage.Type switch
         {
-            MetadataUsageType.MethodDef =>
-                $"method {TypeName(usage.AsMethod().DeclaringType)}::{Signature(usage.AsMethod())}",
+            MetadataUsageType.MethodDef => "method " + MethodName(usage.AsMethod()),
             MetadataUsageType.FieldInfo =>
                 $"field {TypeName(usage.AsField().DeclaringType)}.{usage.AsField().Name}",
             _ => $"{usage.Type} {usage.Value}",
@@ -312,8 +373,19 @@ internal sealed partial class NativeReader
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
     [GeneratedRegex(
-        @"(?<=[>\w])__\d+(_\d+)*(?=\W|$)|(?<=DisplayClass)\d+_\d+",
+        @"(?<=[>\w])__\d+(_\d+)*(?=\W|$)|(?<=DisplayClass|\|)\d+_\d+",
         RegexOptions.ExplicitCapture
     )]
     private static partial Regex GeneratedNumber();
+
+    /// <summary>What is known about a function before its operands are read, and what they add.</summary>
+    private sealed record Function(
+        Dictionary<ulong, int> Positions,
+        HashSet<ulong> Tables,
+        bool HasFramePointer
+    )
+    {
+        public List<long> Offsets { get; } = [];
+        public List<NativeCall> Calls { get; } = [];
+    }
 }

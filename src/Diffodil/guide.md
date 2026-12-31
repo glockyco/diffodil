@@ -144,11 +144,15 @@ Run `diffodil init` before the next update.
 
 ### IL2CPP
 
-- You only see a list of methods that possibly changed, without C#. In tests with two updates of one
-  game, the list included every changed method, but about half of the entries were false alarms.
+- You only see a list of methods that possibly changed, without C#. In tests with three updates of
+  one game, about half of the entries were false alarms. The only changed methods missing from the
+  list were rewritten ones that still did the same.
+- If only the starting value of a field changed, look for `.ctor` or `.cctor` in the list.
+- Expect more false alarms if the game was also moved to another Unity version.
 - New data fields are not listed.
-- You can't compare games with metadata version 107 or newer yet, only check their mods. If there is
-  a dedicated server for the game, try that instead. It is often a Mono build.
+- Only 64-bit Windows builds can be compared.
+- If there is a dedicated server for the game, try that first. It is often a Mono build, so you get
+  C#.
 - Start the updated game once with MelonLoader or BepInEx before you check your mods.
 
 ### All games

@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="/" />
     <EmbeddedResource Include="guide.md" LogicalName="guide.md" />
     <InternalsVisibleTo Include="Diffodil.Tests" />
   </ItemGroup>
@@ -31,9 +32,13 @@
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" />
     <PackageReference Include="Mono.Cecil" />
-    <PackageReference Include="Samboy063.LibCpp2IL" />
     <PackageReference Include="System.CommandLine" />
     <PackageReference Include="Tomlyn" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- See vendor/Cpp2IL/README.md. -->
+    <ProjectReference Include="../../vendor/Cpp2IL/LibCpp2IL/LibCpp2IL.csproj" />
   </ItemGroup>
 
   <!-- See Startup/signals.c. -->

@@ -19,7 +19,7 @@ public sealed class LayoutMovesTests
     private static Member Method(string digest, params long[] offsets) =>
         new(new MemberKey("Player", "Use", MemberKind.Method, "Use()"), "", "")
         {
-            Functions = [new NativeFunction(digest, offsets)],
+            Functions = [new NativeFunction(digest, offsets, [])],
         };
 
     [Theory]
@@ -41,5 +41,34 @@ public sealed class LayoutMovesTests
     {
         Assert.False(Moves.SameBody(Method("a", 0x40), Method("b", 0x48)));
         Assert.False(Moves.SameBody(Method("a"), Method("a", 0x48)));
+    }
+
+    [Theory]
+    // The linker merged the method with another one that has the same code.
+    [InlineData("A.Show", "A.Show B.Show", true)]
+    [InlineData("A.Show", "B.Show", false)]
+    [InlineData("", "", true)]
+    public void ComparesCallsByTheirNames(string before, string after, bool same)
+    {
+        static Member Calling(string names) =>
+            Method("a") with
+            {
+                Functions =
+                [
+                    new NativeFunction(
+                        "a",
+                        [],
+                        [
+                            new NativeCall(
+                                names
+                                    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                                    .ToHashSet(StringComparer.Ordinal),
+                                ""
+                            ),
+                        ]
+                    ),
+                ],
+            };
+        Assert.Equal(same, Moves.SameBody(Calling(before), Calling(after)));
     }
 }

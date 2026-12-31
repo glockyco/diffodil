@@ -29,7 +29,7 @@ else
   cp "$work/out/Diffodil" "$work/$name/diffodil"
   cp "$work/out/"libe_sqlite3.* "$work/$name/"
 fi
-cp "$project/../../LICENSE" "$work/$name/"
+cp "$project/../../LICENSE" "$project/../../THIRD-PARTY-NOTICES.txt" "$work/$name/"
 rm -rf "${output:?}/$name"
 cp -R "$work/$name" "$output/"
 if [[ $runtime == win-* ]]; then

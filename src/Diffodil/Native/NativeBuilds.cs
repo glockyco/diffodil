@@ -13,7 +13,7 @@ namespace Diffodil.Native;
 /// <summary>Reads two IL2CPP builds. Declarations come from the metadata and are exact. Bodies come from machine code.</summary>
 internal static partial class NativeBuilds
 {
-    private const string GameImage = "Assembly-CSharp.dll";
+    public const string GameImage = "Assembly-CSharp.dll";
 
     public static (
         MemberCatalog,
@@ -52,7 +52,6 @@ internal static partial class NativeBuilds
         }
         finally
         {
-            LibCpp2IlMain.Reset();
             GC.Collect();
         }
     }
@@ -66,24 +65,24 @@ internal static partial class NativeBuilds
             );
         byte[] binary = File.ReadAllBytes(Path.Combine(build.Path, BuildFolder.NativeBinary));
         byte[] metadata = File.ReadAllBytes(build.Metadata);
+        LibCpp2IlContext game;
         try
         {
-            if (!LibCpp2IlMain.Initialize(binary, metadata, UnityVersion.Parse(version)))
-                throw new UserErrorException($"LibCpp2IL cannot read {build.Path}.");
+            game = LibCpp2IlContextBuilder.Build(binary, metadata, UnityVersion.Parse(version));
         }
-        catch (Exception error)
-            when (error is FormatException or NotSupportedException or ArgumentException)
+        // LibCpp2IL throws plain exceptions for games it can't read.
+        catch (Exception error) when (error is not OutOfMemoryException)
         {
             throw new UserErrorException(
-                $"LibCpp2IL can't read build {build.Label}: {error.Message} Until a newer version can, only its mods are checked. When the game has a dedicated server, that is often a Mono build: name its folder as folder under [game] in diffodil.toml."
+                $"LibCpp2IL can't read build {build.Label}: {error.Message} Only its mods can be checked. When the game has a dedicated server, that is often a Mono build: name its folder as folder under [game] in diffodil.toml."
             );
         }
 
-        NativeReader reader = new(binary);
+        NativeReader reader = new(binary, game);
         List<Member> members = [];
         int skipped = 0;
         foreach (
-            var type in LibCpp2IlMain.TheMetadata!.typeDefs.Where(type =>
+            var type in game.Metadata.typeDefs.Where(type =>
                 type.DeclaringAssembly?.Name == GameImage
             )
         )
@@ -93,7 +92,7 @@ internal static partial class NativeBuilds
             members.AddRange(ReadType(type, reader, Generated(type), ref skipped));
         }
 
-        return (new MemberCatalog(members), ReadLayout(), skipped);
+        return (new MemberCatalog(members), ReadLayout(game), skipped);
     }
 
     /// <summary>The lambdas, coroutines and local functions of a type, by the method that owns them.</summary>
@@ -227,25 +226,24 @@ internal static partial class NativeBuilds
         }
     }
 
-    private static NativeLayout ReadLayout()
+    private static NativeLayout ReadLayout(LibCpp2IlContext game)
     {
         Dictionary<(string, string), int> fields = [];
         Dictionary<(string, string), int> slots = [];
-        foreach (var type in LibCpp2IlMain.TheMetadata!.typeDefs)
+        foreach (var type in game.Metadata.typeDefs)
         {
             string name = NativeReader.TypeName(type);
             var infos = type.FieldInfos ?? [];
             for (int index = 0; index < infos.Length; index++)
             {
                 bool isStatic = infos[index].Attributes.HasFlag(FieldAttributes.Static);
-                fields[(name, infos[index].Field.Name ?? "")] =
-                    LibCpp2IlMain.Binary!.GetFieldOffsetFromIndex(
-                        type.TypeIndex,
-                        index,
-                        infos[index].Field.FieldIndex,
-                        type.IsValueType,
-                        isStatic
-                    );
+                fields[(name, infos[index].Field.Name ?? "")] = game.Binary.GetFieldOffsetFromIndex(
+                    type.TypeIndex,
+                    index,
+                    infos[index].Field.FieldIndex,
+                    type.IsValueType,
+                    isStatic
+                );
             }
 
             foreach (

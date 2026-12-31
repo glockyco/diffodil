@@ -94,13 +94,23 @@
   <p>You see a C# diff of every change, and which patches and calls in your mods are broken.</p>
   <h3>IL2CPP</h3>
   <p>
-    There is only a list of methods that may have changed, without C#. Expect false alarms. In tests with one game, about half of the methods hadn't really changed. Games with metadata version 107 or newer can't be compared at all yet. To check your mods, start the updated game once with MelonLoader or BepInEx first.
+    There is only a list of methods that may have changed, without C#. Expect false alarms. In tests with three updates of one game, about half of the methods hadn't really changed. To check your mods, start the updated game once with MelonLoader or BepInEx first.
   </p>
   <h3>Data</h3>
   <p>
     If you export the game's data to SQLite or JSON files, you can compare those too.
   </p>
   <p><a href="/guide#limits">All limits</a></p>
+</section>
+
+<section class="wrap why">
+  <h2>Why I made it</h2>
+  <p>
+    I make databases, maps and mods for a few games, and you can find most of them on <a href="https://compendiums.org/">compendiums.org</a>. These games are updated a lot, and every time I had to find out which of my pages and mods were out of date.
+  </p>
+  <p>
+    I kept missing things. After one update of Ancient Kingdoms, I corrected a rule on the website and only noticed almost two months later that the old one was still in my mod. Diffodil is meant to help with that, and maybe it's useful for your project too.
+  </p>
 </section>
 
 <section class="wrap install" id="install">
@@ -151,6 +161,7 @@
   }
   .demo,
   .limits,
+  .why,
   .install {
     display: grid;
     gap: 1.25rem;
@@ -198,6 +209,7 @@
     margin-top: 0.8rem;
   }
   .limits > p,
+  .why > p,
   .install > p {
     max-width: 48rem;
   }

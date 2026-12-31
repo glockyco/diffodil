@@ -54,7 +54,21 @@ internal sealed class LayoutMoves
             if (
                 before[index].Digest != after[index].Digest
                 || !Explains(before[index].Offsets, after[index].Offsets)
+                || !SameCalls(before[index].Calls, after[index].Calls)
             )
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool SameCalls(IReadOnlyList<NativeCall> before, IReadOnlyList<NativeCall> after)
+    {
+        if (before.Count != after.Count)
+            return false;
+        for (int index = 0; index < before.Count; index++)
+        {
+            if (!before[index].IsSame(after[index]))
                 return false;
         }
 

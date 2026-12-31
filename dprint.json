@@ -23,6 +23,7 @@
   "excludes": [
     "**/bin",
     "**/obj",
+    "vendor",
     "**/node_modules",
     "**/*-lock.json",
     "**/.diffodil",
