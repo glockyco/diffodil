@@ -10,8 +10,7 @@ internal sealed record ModCheckResult(
     int References,
     int Hooks,
     IReadOnlyList<string> Problems,
-    IReadOnlyList<string> CannotCheck,
-    IReadOnlyList<string> AssembliesWithoutReference
+    IReadOnlyList<string> CannotCheck
 );
 
 /// <summary>
@@ -35,6 +34,20 @@ internal sealed class ModCheck
     private static readonly string GameAssembly = Path.GetFileNameWithoutExtension(
         BuildFolder.MainAssembly
     );
+
+    /// <summary>Whether a file is a .NET assembly that uses the game's code. A mod's folder can also hold libraries.</summary>
+    public static bool UsesGame(string path)
+    {
+        try
+        {
+            using var module = ModuleDefinition.ReadModule(path);
+            return module.AssemblyReferences.Any(item => item.Name == GameAssembly);
+        }
+        catch (BadImageFormatException)
+        {
+            return false;
+        }
+    }
 
     public static ModCheckResult Run(string path, ReferenceFolder references)
     {
@@ -61,26 +74,18 @@ internal sealed class ModCheck
                 && module.AssemblyReferences.Any(item => item.Name == GameAssembly)
             )
                 throw new UserErrorException(
-                    $"{path} uses {GameAssembly}, which the reference folders don't have. Name the game's <name>_Data/Managed folder, or MelonLoader/Il2CppAssemblies for an IL2CPP game."
+                    $"{Path.GetFileName(path)} uses {GameAssembly}, which the reference folders don't have. Name the game's <name>_Data/Managed folder under [game] references in diffodil.toml, or MelonLoader/Il2CppAssemblies for an IL2CPP game."
                 );
             ModCheck check = new(module, references);
             int members = check.CheckReferences();
             int hooks = check.CheckHooks();
             check.CheckStrings();
-            string[] skipped =
-            [
-                .. module
-                    .AssemblyReferences.Select(item => item.Name)
-                    .Where(name => !references.Has(name))
-                    .Order(StringComparer.Ordinal),
-            ];
             return new ModCheckResult(
                 Path.GetFileName(path),
                 members,
                 hooks,
                 [.. check._problems],
-                [.. check._cannotCheck],
-                skipped
+                [.. check._cannotCheck]
             );
         }
     }

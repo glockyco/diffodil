@@ -1,6 +1,9 @@
-# Where the Erenshor project names members of the game, and what to leave out of its data. Copy it into the project and set
-# root to ".".
+# Erenshor, a Mono game with BepInEx mods, a wiki and a database. Copy it into the project as diffodil.toml and set root to
+# ".".
 root = "../../erenshor-data-mining"
+
+[game]
+app = 2382520
 
 # The comparison of code reads the release builds of the mods, so build them first.
 [mods]
@@ -26,8 +29,10 @@ id = "id"
 tag = "code-fact:"
 only = { variants = "main" }
 
-# Compare the raw databases, variants/main/backups/build-<id>/database/erenshor-main-raw.sqlite. The clean ones also change
-# when the build code changes.
+# The raw databases. The clean ones also change when the build code changes.
+[data]
+export = "variants/main/backups/build-{build}/database/erenshor-main-raw.sqlite"
+
 [[data.ignore]]
 tables = ["ObjectHierarchy"]
 columns = [

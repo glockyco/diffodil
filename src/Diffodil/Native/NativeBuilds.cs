@@ -20,11 +20,10 @@ internal static partial class NativeBuilds
         MemberCatalog,
         Func<Member, Member, bool>,
         IReadOnlyList<string>
-    ) Read(BuildFolder older, BuildFolder newer, string? unityVersion)
+    ) Read(BuildFolder older, BuildFolder newer)
     {
-        LibLogger.Writer = new Silence();
-        var (before, beforeLayout, _) = Read(older, unityVersion);
-        var (after, afterLayout, afterSkipped) = Read(newer, unityVersion);
+        var (before, beforeLayout, _) = ReadAndRelease(older);
+        var (after, afterLayout, afterSkipped) = ReadAndRelease(newer);
         LayoutMoves moves = new(beforeLayout, afterLayout);
         List<string> notes =
         [
@@ -32,29 +31,24 @@ internal static partial class NativeBuilds
                 + "Expect about half of the reported bodies to be the same in the source. Changes to declarations are exact.",
             $"In the new build, {afterSkipped} methods have no code of their own, such as abstract and generic ones, and only their declaration was compared.",
         ];
-        string? first = Version(older, unityVersion);
-        string? second = Version(newer, unityVersion);
-        if (first != second)
+        if (older.UnityVersion != newer.UnityVersion)
             notes.Add(
-                $"The Unity version changed from {first} to {second}. Expect many more methods that only look changed."
+                $"The Unity version changed from {older.UnityVersion} to {newer.UnityVersion}. Expect many more methods that only look changed."
             );
         return (before, after, moves.SameBody, notes);
     }
 
-    private static string? Version(BuildFolder build, string? unityVersion) =>
-        build.UnityVersion ?? unityVersion;
+    public static MemberCatalog Read(BuildFolder build) => ReadAndRelease(build).Item1;
 
     /// <summary>
     /// Reads one build and lets go of it, so that only its digests are in memory when the next one is read.
     /// </summary>
-    private static (MemberCatalog, NativeLayout, int Skipped) Read(
-        BuildFolder build,
-        string? unityVersion
-    )
+    private static (MemberCatalog, NativeLayout, int Skipped) ReadAndRelease(BuildFolder build)
     {
+        LibLogger.Writer = new Silence();
         try
         {
-            return Digest(build, unityVersion);
+            return Digest(build);
         }
         finally
         {
@@ -64,14 +58,11 @@ internal static partial class NativeBuilds
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static (MemberCatalog, NativeLayout, int Skipped) Digest(
-        BuildFolder build,
-        string? unityVersion
-    )
+    private static (MemberCatalog, NativeLayout, int Skipped) Digest(BuildFolder build)
     {
-        string version = Version(build, unityVersion)
+        string version = build.UnityVersion
             ?? throw new UserErrorException(
-                $"{build.Path} doesn't say its Unity version. Pass --unity-version, such as 6000.3.23f1."
+                $"{build.Path} doesn't say its Unity version. Add it as unity_version under [game] in diffodil.toml, such as \"6000.3.23f1\"."
             );
         byte[] binary = File.ReadAllBytes(Path.Combine(build.Path, BuildFolder.NativeBinary));
         byte[] metadata = File.ReadAllBytes(Path.Combine(build.Path, BuildFolder.NativeMetadata));
@@ -83,7 +74,9 @@ internal static partial class NativeBuilds
         catch (Exception error)
             when (error is FormatException or NotSupportedException or ArgumentException)
         {
-            throw new UserErrorException($"LibCpp2IL cannot read {build.Path}: {error.Message}");
+            throw new UserErrorException(
+                $"LibCpp2IL can't read build {build.Label}: {error.Message} Until a newer version can, only its mods are checked. When the game has a dedicated server, that is often a Mono build: name its folder as folder under [game] in diffodil.toml."
+            );
         }
 
         NativeReader reader = new(binary);

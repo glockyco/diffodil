@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 namespace Diffodil.Links;
 
 /// <summary>How something of ours depends on a member, strongest first.</summary>
+[JsonConverter(typeof(CamelCaseConverter<LinkKind>))]
 internal enum LinkKind
 {
     Patches,
@@ -29,21 +30,8 @@ internal sealed record Link(string Type, string? Member, string? Signature, Plac
 /// <summary>An explicit reference to a member that neither build has.</summary>
 internal sealed record DeadLink(Place Place, string Target)
 {
-    [JsonIgnore]
     public string Message =>
         $"{Place.Source}:{Place.Where} names {Target}, which neither build has";
 }
 
-internal sealed record LinkResult(IReadOnlyList<Link> Links, IReadOnlyList<DeadLink> Dead)
-{
-    public static LinkResult None { get; } = new([], []);
-
-    /// <summary>How many places name a member, so that a source that finds nothing is noticed.</summary>
-    public string Summary =>
-        $"Places of ours that name the game's code: {Count(LinkKind.Patches, LinkKind.NamedInString) + Count(LinkKind.UsesType, LinkKind.UsesType)} in mods, "
-        + $"{Count(LinkKind.Structured, LinkKind.Structured)} in structured files and their uses, "
-        + $"{Count(LinkKind.Citation, LinkKind.Citation)} citations, {Count(LinkKind.Mention, LinkKind.Mention)} mentions.";
-
-    private int Count(LinkKind first, LinkKind last) =>
-        Links.Count(link => link.Place.Kind >= first && link.Place.Kind <= last);
-}
+internal sealed record LinkResult(IReadOnlyList<Link> Links, IReadOnlyList<DeadLink> Dead);

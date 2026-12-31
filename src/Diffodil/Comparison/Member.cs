@@ -37,4 +37,13 @@ internal sealed record Member(MemberKey Key, string Declaration, string Body)
     public IReadOnlyList<NativeFunction>? Functions { get; init; }
 
     public IEnumerable<string> Names => Aliases.Prepend(Key.Name);
+
+    /// <summary>Everything that decides whether it changed, as one text.</summary>
+    public string Digest =>
+        string.Join(
+            ' ',
+            (Functions ?? [])
+                .Select(function => $"{function.Digest}:{string.Join(',', function.Offsets)}")
+                .Prepend($"{Key.Signature} {Declaration} {Body}")
+        );
 }

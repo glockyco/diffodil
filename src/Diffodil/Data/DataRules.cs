@@ -3,9 +3,12 @@ using Tomlyn.Serialization;
 
 namespace Diffodil.Data;
 
-/// <summary>The part of the links file that says how to read a project's extracted data.</summary>
+/// <summary>The part of diffodil.toml that says how to read a project's extracted data.</summary>
 internal sealed class DataRules
 {
+    /// <summary>The path of a build's export, where {build} stands for the build number.</summary>
+    public string? Export { get; set; }
+
     public List<IgnoredData> Ignore { get; set; } = [];
 
     /// <summary>The columns that name a record of a table, where the data doesn't say it.</summary>

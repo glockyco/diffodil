@@ -11,8 +11,7 @@ internal sealed class DataComparer
     private readonly DataBuild _older;
     private readonly DataBuild _newer;
     private readonly DataRules _rules;
-    private readonly List<string> _problems = [];
-    private readonly List<string> _numbered = [];
+    private readonly List<DataNote> _problems = [];
     private readonly List<Rename> _renames = [];
     private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
 
@@ -41,9 +40,10 @@ internal sealed class DataComparer
         _problems.AddRange(
             before
                 .Where(table => !_newer.Tables.ContainsKey(table.Name))
-                .Select(table =>
+                .Select(table => new DataNote(
+                    table.Name,
                     $"The table {table.Name} is gone. It had {Rows(table.Rows.Count)}."
-                )
+                ))
         );
 
         FollowRenames(Pairs());
@@ -55,10 +55,6 @@ internal sealed class DataComparer
         }
 
         var tables = pairs.Select(Compare).ToArray();
-        if (_numbered.Count > 0)
-            _problems.Add(
-                $"These tables can't be compared, because their key is only a row number: {string.Join(", ", _numbered)}. Name a key under data.keys in the links file, or ignore them."
-            );
         ColumnChecks columns = new(pairs, _rules);
         return new DataChanges(
             [.. _problems, .. columns.Problems()],
@@ -66,9 +62,10 @@ internal sealed class DataComparer
             [
                 .. after
                     .Where(table => !_older.Tables.ContainsKey(table.Name))
-                    .Select(table =>
+                    .Select(table => new DataNote(
+                        table.Name,
                         $"The table {table.Name} with {Rows(table.Rows.Count)}: {string.Join(", ", table.Columns)}"
-                    ),
+                    )),
                 .. columns.NewColumns(),
             ],
             [.. _renames.Where(rename => !Follows(rename))],
@@ -116,7 +113,10 @@ internal sealed class DataComparer
                 var found = RenameFinder.Find(pair);
                 if (found is null)
                     _problems.Add(
-                        $"{pair.Name} has too many gone and new rows to look for renamed ones."
+                        new DataNote(
+                            pair.Name,
+                            $"{pair.Name} has too many gone and new rows to look for renamed ones."
+                        )
                     );
                 foreach (var (old, current) in found ?? [])
                     Follow(pair, old, current, used, renamed);
@@ -223,10 +223,15 @@ internal sealed class DataComparer
             Key = pair.Key,
         };
         if (pair.KeyProblem is not null)
-            _problems.Add(pair.KeyProblem);
+            _problems.Add(new DataNote(pair.Name, pair.KeyProblem));
         if (pair.Newer.Rows.Count == 0 && pair.Older.Rows.Count > 0)
         {
-            _problems.Add($"{pair.Name} is empty. It had {Rows(pair.Older.Rows.Count)}.");
+            _problems.Add(
+                new DataNote(
+                    pair.Name,
+                    $"{pair.Name} is empty. It had {Rows(pair.Older.Rows.Count)}."
+                )
+            );
             return result;
         }
 
@@ -240,9 +245,16 @@ internal sealed class DataComparer
         // Without a key a changed row counts as gone, so only the total says something.
         int gone = table.Key.Count == 0 ? table.OldRows - table.NewRows : table.Gone.Count;
         if (gone >= 10 && gone * 10 >= table.OldRows || gone >= 3 && gone * 2 >= table.OldRows)
-            _problems.Add($"{table.Name} lost {gone:N0} of {Rows(table.OldRows)}.");
+            _problems.Add(
+                new DataNote(table.Name, $"{table.Name} lost {gone:N0} of {Rows(table.OldRows)}.")
+            );
         if (table.NewRows - table.OldRows >= 10 && table.NewRows >= table.OldRows * 2)
-            _problems.Add($"{table.Name} grew from {table.OldRows:N0} to {Rows(table.NewRows)}.");
+            _problems.Add(
+                new DataNote(
+                    table.Name,
+                    $"{table.Name} grew from {table.OldRows:N0} to {Rows(table.NewRows)}."
+                )
+            );
     }
 
     private TableChange CompareWholeRows(TablePair pair, TableChange result)
@@ -281,8 +293,11 @@ internal sealed class DataComparer
         var (shared, changed, added, gone) = MatchRows(pair);
         if (shared >= 10 && pair.HasNumberKey && CountMoved(pair, changed) * 2 > shared)
         {
-            _numbered.Add(
-                $"{pair.Name} ({changed.Count:N0} of {Rows(shared)} with the same {string.Join(" and ", pair.Key)} differ)"
+            _problems.Add(
+                new DataNote(
+                    pair.Name,
+                    $"{pair.Name} can't be compared, because its key is only a row number: {changed.Count:N0} of {Rows(shared)} with the same {string.Join(" and ", pair.Key)} differ. Name a key under [data.keys] in diffodil.toml, or ignore the table."
+                )
             );
             return result with { Compared = false };
         }

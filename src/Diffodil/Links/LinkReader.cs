@@ -1,4 +1,5 @@
 using Diffodil.Comparison;
+using Diffodil.Projects;
 
 namespace Diffodil.Links;
 
@@ -6,7 +7,7 @@ internal static class LinkReader
 {
     /// <summary>Reads every link that the file describes. Texts and files describe the old build, or the new one where they were already corrected.</summary>
     public static LinkResult Read(
-        LinksFile file,
+        ProjectFile file,
         MemberCatalog older,
         MemberCatalog newer,
         IReadOnlyList<string> gameAssemblies

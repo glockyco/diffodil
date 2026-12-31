@@ -45,6 +45,9 @@ internal sealed class SourceDiff(IReadOnlyList<string> references)
         return LineDiff.Unified(before, after);
     }
 
+    /// <summary>The C# of one member.</summary>
+    public string Show(Member member) => string.Join('\n', Source(member));
+
     private static string[] Listing(Member member)
     {
         using MonoReader reader = new(member.Assembly);

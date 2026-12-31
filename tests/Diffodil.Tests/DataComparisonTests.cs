@@ -1,8 +1,10 @@
-using System.Text.Json;
+using Diffodil.Data;
+using Diffodil.Projects;
+using Diffodil.Results;
 
 namespace Diffodil.Tests;
 
-public sealed class DataCommandTests : IDisposable
+public sealed class DataComparisonTests : IDisposable
 {
     /// <summary>A game with 40 items, 20 of them for each of two classes, and what 40 monsters drop. Nine of them drop two items.</summary>
     private const string Game = """
@@ -20,55 +22,48 @@ public sealed class DataCommandTests : IDisposable
         """;
 
     private readonly TestFolder _folder = new();
+    private DataChanges _found = null!;
+    private IReadOnlyList<Change> _changes = [];
 
-    public DataCommandTests() => _folder.Database("1.db", Game);
+    public DataComparisonTests() => _folder.Database("1.db", Game);
 
     public void Dispose() => _folder.Dispose();
 
     /// <summary>Compares the game with a copy that has the planted changes.</summary>
-    private int Run(string planted, string? links = null)
+    private void Run(string planted, string toml = "")
     {
         _folder.Database("2.db", Game + planted);
-        return Compare("1.db", "2.db", links);
+        Compare("1.db", "2.db", toml);
     }
 
-    private int Compare(string older, string newer, string? links = null)
+    private void Compare(string older, string newer, string toml = "")
     {
-        string[] more = links is null ? [] : ["--links", _folder.Write("links.toml", links)];
-        return Commands
-            .Create()
-            .Parse([
-                "data",
-                _folder.At(older),
-                _folder.At(newer),
-                "--out",
-                _folder.At("out"),
-                .. more,
-            ])
-            .Invoke();
+        var project = ProjectFile.Read(_folder.Write(ProjectFile.FileName, toml));
+        _found = DataComparer.Compare(
+            DataBuild.Read(_folder.At(older)),
+            DataBuild.Read(_folder.At(newer)),
+            project.Data
+        );
+        _changes = DataChangeList.Create(_found, names => TextNames.Find(project, names));
     }
-
-    private string Report() => File.ReadAllText(_folder.At("out", "report.md"));
-
-    private JsonElement Data() =>
-        JsonDocument.Parse(File.ReadAllText(_folder.At("out", "report.json"))).RootElement;
 
     private string[] Problems() =>
-        [.. Data().GetProperty("problems").EnumerateArray().Select(item => item.GetString()!)];
+        [.. _changes.Where(change => change.IsProblem).Select(change => change.Text)];
 
     /// <summary>The changes as "table: changed, new, gone".</summary>
     private string[] Tables() =>
         [
-            .. Data()
-                .GetProperty("tables")
-                .EnumerateArray()
-                .Select(table =>
-                    $"{table.GetProperty("name")}: {Count(table, "changed")}, {Count(table, "added")}, {Count(table, "gone")}"
-                ),
+            .. _found.Tables.Select(table =>
+                $"{table.Name}: {table.Changed.Count}, {table.Added.Count}, {table.Gone.Count}"
+            ),
         ];
 
-    private static int Count(JsonElement table, string list) =>
-        table.GetProperty(list).GetArrayLength();
+    /// <summary>One change as "what: text".</summary>
+    private string Shown(string name)
+    {
+        var change = Assert.Single(_changes, change => change.Name == name);
+        return $"{change.What}: {change.Text}";
+    }
 
     [Theory]
     [InlineData("DROP TABLE portals;", "The table portals is gone. It had 40 rows.")]
@@ -94,48 +89,39 @@ public sealed class DataCommandTests : IDisposable
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 40) INSERT INTO portals SELECT i, 'New ' || i, i % 2 FROM n;",
         "portals grew from 40 to 80 rows."
     )]
-    public void ReportsAProblemFirst(string planted, string problem)
+    public void ReportsAProblem(string planted, string problem)
     {
-        Assert.Equal(1, Run(planted));
+        Run(planted);
         Assert.Equal([problem], Problems());
-        Assert.Contains($"## Problems (1)\n\n- {problem}", Report(), StringComparison.Ordinal);
     }
 
     [Fact]
     public void ShowsWhatChangedInARecord()
     {
-        Assert.Equal(
-            0,
-            Run(
-                """
-                UPDATE items SET damage = 9.5, tags = '["heavy","rare"]' WHERE id = 'item:3';
-                UPDATE drops SET chance = 0.25 WHERE item IN ('item:5', 'item:7');
-                INSERT INTO items VALUES ('item:new', 'Bone Bow', 'Druid', 3, 'Shoots', 7, NULL);
-                DELETE FROM drops WHERE item = 'item:9';
-                """
-            )
+        Run(
+            """
+            UPDATE items SET damage = 9.5, tags = '["heavy","rare"]' WHERE id = 'item:3';
+            UPDATE drops SET chance = 0.25 WHERE item IN ('item:5', 'item:7');
+            INSERT INTO items VALUES ('item:new', 'Bone Bow', 'Druid', 3, 'Shoots', 7, NULL);
+            DELETE FROM drops WHERE item = 'item:9';
+            """
         );
         Assert.Equal(["drops: 2, 0, 1", "items: 1, 1, 0"], Tables());
-        string report = Report();
-        Assert.Contains(
-            "- Iron Sword 3 (`item:3`)\n  - damage: 3.3, now 9.5\n  - tags: removed `sharp`, added `rare`",
-            report,
-            StringComparison.Ordinal
+        Assert.Equal(
+            "changed: damage: 3.3, now 9.5\ntags: removed `sharp`, added `rare`",
+            Shown("items/item:3")
         );
-        // Records that changed in the same way share an entry, and a row without a name shows those it connects.
-        Assert.Contains(
-            "- Cave Bear 5 / Iron Sword 5; Cave Bear 7 / Iron Sword 7\n  - chance: 0.5, now 0.25",
-            report,
-            StringComparison.Ordinal
+        Assert.Equal(
+            "Iron Sword 3",
+            _changes.Single(change => change.Name == "items/item:3").Title
         );
-        Assert.Contains("New:\n\n- Bone Bow (`item:new`)", report, StringComparison.Ordinal);
-        Assert.Contains("Gone:\n\n- Cave Bear 9 / Iron Sword 9", report, StringComparison.Ordinal);
-        Assert.Contains(
-            "- Bone Bow (`item:new`): class `Druid`, damage 3, tooltip `Shoots`, icon 7",
-            File.ReadAllText(_folder.At("out", "tables", "items.md")),
-            StringComparison.Ordinal
+        // A row without a name shows the names of the records it connects.
+        Assert.Equal("changed: chance: 0.5, now 0.25", Shown("drops/Cave Bear 5 / Iron Sword 5"));
+        Assert.Equal("gone: chance: 0.5", Shown("drops/Cave Bear 9 / Iron Sword 9"));
+        Assert.Equal(
+            "new: class: `Druid`\ndamage: 3\ntooltip: `Shoots`\nicon: 7",
+            Shown("items/item:new")
         );
-        Assert.Equal("*\n", File.ReadAllText(_folder.At("out", ".gitignore")));
     }
 
     [Fact]
@@ -148,31 +134,27 @@ public sealed class DataCommandTests : IDisposable
         );
         Run($"UPDATE items SET tooltip = '{start} 6 {start}' WHERE id = 'item:3';");
         string side = new('a', 39);
-        Assert.Contains(
-            $"tooltip: `[...] {side} 5 {side} [...]`, now `[...] {side} 6 {side} [...]`",
-            Report(),
-            StringComparison.Ordinal
+        Assert.Equal(
+            $"changed: tooltip: `[...] {side} 5 {side} [...]`, now `[...] {side} 6 {side} [...]`",
+            Shown("items/item:3")
         );
     }
 
     [Fact]
     public void ReportsANewClassWithEveryColumnThatHoldsIt()
     {
+        Run(
+            """
+            UPDATE items SET class = 'Bard' WHERE id IN ('item:1', 'item:2');
+            UPDATE items SET tags = '["sharp","Bard"]' WHERE id = 'item:3';
+            UPDATE items SET tooltip = 'Sings' WHERE id = 'item:4';
+            """
+        );
         Assert.Equal(
-            0,
-            Run(
-                """
-                UPDATE items SET class = 'Bard' WHERE id IN ('item:1', 'item:2');
-                UPDATE items SET tags = '["sharp","Bard"]' WHERE id = 'item:3';
-                UPDATE items SET tooltip = 'Sings' WHERE id = 'item:4';
-                """
-            )
+            "new value: in items.class (2 rows), items.tags (1 row)",
+            Shown("New values/Bard")
         );
-        Assert.Contains(
-            "(1)\n\n- `Bard` in items.class (2 rows), items.tags (1 row)\n",
-            Report(),
-            StringComparison.Ordinal
-        );
+        Assert.Single(_changes, change => change.Group == "New values");
     }
 
     [Fact]
@@ -185,34 +167,30 @@ public sealed class DataCommandTests : IDisposable
             INSERT INTO sounds SELECT id || ':sound', 'hit.wav' FROM items;
             """;
         _folder.Database("1.db", Game + more);
-        Assert.Equal(
-            0,
-            Run(
-                more
-                    + """
-                    UPDATE items SET id = 'item:3 - 44', damage = 5 WHERE id = 'item:3';
-                    UPDATE drops SET item = 'item:3 - 44' WHERE item = 'item:3';
-                    UPDATE sets SET members = '[{"item":"item:3 - 44","count":1}]';
-                    UPDATE sounds SET id = 'item:3 - 44:sound' WHERE id = 'item:3:sound';
-                    """
-            )
-        );
-        Assert.Contains(
-            "## Renamed records (1)\n\n- items: Iron Sword 3, `item:3`, now `item:3 - 44`\n",
-            Report(),
-            StringComparison.Ordinal
+        Run(
+            more
+                + """
+                UPDATE items SET id = 'item:3 - 44', damage = 5 WHERE id = 'item:3';
+                UPDATE drops SET item = 'item:3 - 44' WHERE item = 'item:3';
+                UPDATE sets SET members = '[{"item":"item:3 - 44","count":1}]';
+                UPDATE sounds SET id = 'item:3 - 44:sound' WHERE id = 'item:3:sound';
+                """
         );
         // Nothing that refers to the item counts as changed.
-        Assert.Equal(["items: 1, 0, 0"], Tables());
+        Assert.Single(_changes);
+        Assert.Equal(
+            "renamed: key: `item:3`, now `item:3 - 44`\ndamage: 3.3, now 5",
+            Shown("items/item:3 - 44")
+        );
     }
 
     [Fact]
     public void FindsARenamedRecordByItsContent()
     {
         Run("UPDATE items SET id = 'item:x', name = 'Steel Sword' WHERE id = 'item:3';");
-        Assert.Contains(
-            "- items: Iron Sword 3, now Steel Sword, `item:3`, now `item:x`\n",
-            Report(),
+        Assert.StartsWith(
+            "renamed: key: `item:3`, now `item:x`\nname: `Iron Sword 3`, now `Steel Sword`",
+            Shown("items/item:x"),
             StringComparison.Ordinal
         );
     }
@@ -228,9 +206,9 @@ public sealed class DataCommandTests : IDisposable
                 .Replace("{2}", value, StringComparison.Ordinal);
         _folder.Database("1.db", Game + Row("42 - waistband", "Creeping Waistband", "1"));
         Run(Row("44 - waistband", "Observer Waistband", "2"));
-        Assert.Contains(
-            "- items: Creeping Waistband, now Observer Waistband, `belt - 42 - waistband`, now `belt - 44 - waistband`\n",
-            Report(),
+        Assert.StartsWith(
+            "renamed: key: `belt - 42 - waistband`, now `belt - 44 - waistband`\n",
+            Shown("items/belt - 44 - waistband"),
             StringComparison.Ordinal
         );
     }
@@ -242,42 +220,35 @@ public sealed class DataCommandTests : IDisposable
             "UPDATE items SET name = 'Dummy', damage = 1, tooltip = 'Same', icon = 1, class = 'Druid' WHERE id IN ('item:3', 'item:4');";
         _folder.Database("1.db", Game + Twins);
         Run(Twins + "UPDATE items SET id = id || 'x' WHERE id IN ('item:3', 'item:4');");
-        Assert.Equal(0, Data().GetProperty("renames").GetArrayLength());
+        Assert.Empty(_found.Renames);
         Assert.Contains("items: 0, 2, 2", Tables());
     }
 
     [Fact]
     public void ReportsANewNameUnderTheSameKey()
     {
-        Assert.Equal(0, Run("UPDATE items SET name = 'Steel Sword' WHERE id = 'item:3';"));
-        Assert.Contains(
-            "- items: Iron Sword 3, now Steel Sword, `item:3`\n",
-            Report(),
-            StringComparison.Ordinal
-        );
+        Run("UPDATE items SET name = 'Steel Sword' WHERE id = 'item:3';");
+        Assert.Equal("renamed: name: `Iron Sword 3`, now `Steel Sword`", Shown("items/item:3"));
     }
 
     [Fact]
     public void LeavesOutNoise()
     {
-        Assert.Equal(
-            0,
-            Run(
-                """
-                CREATE TABLE sorted AS SELECT * FROM drops ORDER BY item DESC;
-                DELETE FROM drops;
-                INSERT INTO drops SELECT * FROM sorted;
-                DROP TABLE sorted;
-                UPDATE items SET damage = damage * 1.0000001, tags = '["heavy","sharp"]', icon = icon + 1;
-                """,
-                """
-                [[data.ignore]]
-                columns = ["*.icon"]
-                reason = "Every export numbers the icons anew."
-                """
-            )
+        Run(
+            """
+            CREATE TABLE sorted AS SELECT * FROM drops ORDER BY item DESC;
+            DELETE FROM drops;
+            INSERT INTO drops SELECT * FROM sorted;
+            DROP TABLE sorted;
+            UPDATE items SET damage = damage * 1.0000001, tags = '["heavy","sharp"]', icon = icon + 1;
+            """,
+            """
+            [[data.ignore]]
+            columns = ["*.icon"]
+            reason = "Every export numbers the icons anew."
+            """
         );
-        Assert.Empty(Tables());
+        Assert.Empty(_changes);
     }
 
     [Fact]
@@ -285,8 +256,8 @@ public sealed class DataCommandTests : IDisposable
     {
         const string Old = "UPDATE items SET tags = NULL, tooltip = NULL WHERE id < 'item:2';";
         _folder.Database("1.db", Game + Old);
-        Assert.Equal(0, Run("UPDATE items SET tags = '[]', tooltip = '' WHERE id < 'item:2';"));
-        Assert.Empty(Tables());
+        Run("UPDATE items SET tags = '[]', tooltip = '' WHERE id < 'item:2';");
+        Assert.Empty(_changes);
     }
 
     [Theory]
@@ -303,22 +274,23 @@ public sealed class DataCommandTests : IDisposable
             .Replace("{0}", key, StringComparison.Ordinal)
             .Replace("{1}", "1", StringComparison.Ordinal);
         _folder.Database("1.db", Game + older);
-        Assert.Equal(1, Run(newer));
+        Run(newer);
         Assert.Contains(
-            "their key is only a row number",
-            Assert.Single(Problems()),
+            "its key is only a row number",
+            Assert.Single(_changes).Text,
             StringComparison.Ordinal
         );
-        Assert.Equal(["pools: 0, 0, 0"], Tables());
 
-        const string Links = """
+        Run(
+            newer,
+            """
             [data.keys]
             pools = ["item"]
             [[data.ignore]]
             columns = ["pools.nr"]
             reason = "The number of the row."
-            """;
-        Assert.Equal(0, Run(newer, Links));
+            """
+        );
         Assert.Equal(["pools: 0, 1, 1"], Tables());
     }
 
@@ -326,10 +298,14 @@ public sealed class DataCommandTests : IDisposable
     public void ComparesWholeRowsWhenNothingTellsThemApart()
     {
         const string Repeated =
-            "CREATE TABLE fish(water TEXT, item TEXT); INSERT INTO fish VALUES ('Lake', 'Carp'), ('Lake', 'Carp'), ('Lake', 'Pike');";
+            "CREATE TABLE fish(water TEXT, item TEXT); INSERT INTO fish VALUES ('Lake', 'Carp'), ('Lake', 'Carp'), ('Lake', 'Carp'), ('Lake', 'Pike');";
         _folder.Database("1.db", Game + Repeated);
-        Assert.Equal(0, Run(Repeated + "DELETE FROM fish WHERE rowid = 1;"));
-        Assert.Equal(["fish: 0, 0, 1"], Tables());
+        Run(Repeated + "DELETE FROM fish WHERE rowid <= 2;");
+        // Two equal rows are two changes with names of their own, so that each can be handled.
+        Assert.Equal(
+            ["fish/Lake / Carp", "fish/Lake / Carp #2"],
+            _changes.Select(change => change.Name)
+        );
     }
 
     /// <summary>40 prefabs under random IDs, a reference to each, and the digest of its picture.</summary>
@@ -345,45 +321,19 @@ public sealed class DataCommandTests : IDisposable
     public void LooksPastIdsThatEachExportMakesAnew()
     {
         _folder.Database("1.db", Game + Prefabs(5000));
-        Assert.Equal(
-            0,
-            Run(
-                Prefabs(
-                    9000,
-                    """
-                    UPDATE prefabs SET picture = printf('%032x', 77) WHERE title = 'Bear 1003';
-                    UPDATE spawns SET zone = 'Cave' WHERE zone = 'Zone 1004';
-                    """
-                )
+        Run(
+            Prefabs(
+                9000,
+                """
+                UPDATE prefabs SET picture = printf('%032x', 77) WHERE title = 'Bear 1003';
+                UPDATE spawns SET zone = 'Cave' WHERE zone = 'Zone 1004';
+                """
             )
         );
         // The digest of one picture still counts as a change.
         Assert.Equal(["prefabs: 1, 0, 0", "spawns: 1, 0, 0"], Tables());
-        Assert.Equal(0, Data().GetProperty("renames").GetArrayLength());
-        Assert.Contains(
-            "not compared (2)\n\n- prefabs.id\n- spawns.prefab\n",
-            Report(),
-            StringComparison.Ordinal
-        );
-    }
-
-    [Fact]
-    public void ShowsControlCodesAsNumbers()
-    {
-        Run(
-            "UPDATE items SET tooltip = 'a' || char(27) || '[2J' || char(8238) WHERE id = 'item:3';"
-        );
-        Assert.Contains("`a\\u001b[2J\\u202e`", Report(), StringComparison.Ordinal);
-        Assert.DoesNotContain('\u001b', Report());
-        Assert.Contains(
-            "a\u001b[2J\u202e",
-            Data()
-                .GetProperty("tables")[0]
-                .GetRawText()
-                .Replace("\\u001b", "\u001b", StringComparison.OrdinalIgnoreCase)
-                .Replace("\\u202e", "\u202e", StringComparison.OrdinalIgnoreCase),
-            StringComparison.Ordinal
-        );
+        Assert.Equal(2, _changes.Count);
+        Assert.Equal(["prefabs.id", "spawns.prefab"], _found.GeneratedIds);
     }
 
     [Fact]
@@ -410,7 +360,7 @@ public sealed class DataCommandTests : IDisposable
             "2/config.json",
             """{ "seasons": [{ "id": "winter", "days": 8 }], "max_level": 60 }"""
         );
-        Assert.Equal(1, Compare("1", "2"));
+        Compare("1", "2");
         Assert.Equal(
             [
                 "The table pets is gone. It had 1 row.",
@@ -419,16 +369,12 @@ public sealed class DataCommandTests : IDisposable
             Problems()
         );
         Assert.Equal(["config: 1, 0, 0", "config.seasons: 1, 0, 0", "monsters: 1, 0, 0"], Tables());
-        Assert.Contains(
-            "- Cave Bear (`bear`)\n  - position.x: 1.5, now 7",
-            Report(),
-            StringComparison.Ordinal
-        );
-        Assert.Contains("- max_level\n  - value: 50, now 60", Report(), StringComparison.Ordinal);
+        Assert.Equal("changed: position.x: 1.5, now 7", Shown("monsters/bear"));
+        Assert.Equal("changed: value: 50, now 60", Shown("config/max_level"));
     }
 
     [Fact]
-    public void ListsTextsThatNameAChangedRecord()
+    public void LinksTextsThatNameAChangedRecord()
     {
         _folder.Write(
             "docs/guide.md",
@@ -450,16 +396,13 @@ public sealed class DataCommandTests : IDisposable
             """,
             """text = { files = ["docs/*.md"] }"""
         );
-        Assert.Contains(
-            """
-            ## Texts of ours that name a changed record (2)
-
-            - `Iron Sword 3`, items.damage: docs/guide.md:1
-            - `item:7 - old`, items (old key): docs/guide.md:3
-
-            """,
-            Report(),
-            StringComparison.Ordinal
+        Assert.Equal(
+            ["items/item:3 docs/guide.md:1", "items/item:7 docs/guide.md:3"],
+            _changes
+                .SelectMany(change =>
+                    change.Places.Select(place => $"{change.Name} {place.Source}:{place.Where}")
+                )
+                .Order(StringComparer.Ordinal)
         );
     }
 
@@ -468,23 +411,16 @@ public sealed class DataCommandTests : IDisposable
     {
         const string Empty = "UPDATE portals SET is_template = 0; CREATE TABLE pets(id TEXT);";
         _folder.Database("1.db", Game + Empty);
-        Assert.Equal(0, Run(Empty + "UPDATE items SET damage = 9 WHERE id = 'item:3';"));
-        Assert.Contains(
-            "- pets has no rows\n- portals: is_template\n",
-            Report(),
-            StringComparison.Ordinal
-        );
+        Run(Empty + "UPDATE items SET damage = 9 WHERE id = 'item:3';");
+        Assert.Equal(["pets has no rows", "portals: is_template"], _found.NeverFilled);
     }
 
     [Fact]
-    public void FailsForAKeyThatDoesNotTellRowsApart()
+    public void ReportsAKeyThatDoesNotTellRowsApart()
     {
-        Assert.Equal(
-            1,
-            Run("UPDATE drops SET chance = 0.4 WHERE rowid = 1;", "data.keys.drops = [\"chance\"]")
-        );
+        Run("UPDATE drops SET chance = 0.4 WHERE rowid = 1;", "data.keys.drops = [\"chance\"]");
         Assert.StartsWith(
-            "The key chance from the links file doesn't tell the rows of drops apart",
+            "The key chance from diffodil.toml doesn't tell the rows of drops apart",
             Assert.Single(Problems()),
             StringComparison.Ordinal
         );
@@ -500,8 +436,10 @@ public sealed class DataCommandTests : IDisposable
     )]
     [InlineData("""data.keys.items = ["gone"]""")]
     [InlineData("""data.key.items = ["id"]""")]
-    public void RefusesARuleThatFitsNothing(string links) =>
-        Assert.Equal(2, Run("UPDATE items SET damage = 1 WHERE id = 'item:3';", links));
+    public void RefusesARuleThatFitsNothing(string toml) =>
+        Assert.Throws<UserErrorException>(() =>
+            Run("UPDATE items SET damage = 1 WHERE id = 'item:3';", toml)
+        );
 
     [Fact]
     public void RefusesDataThatShowsNothing()
@@ -510,13 +448,19 @@ public sealed class DataCommandTests : IDisposable
         _folder.Write("broken.json", "[{ \"id\": 1 ");
         _folder.Database("tables.db", "CREATE TABLE items(id TEXT);");
         Directory.CreateDirectory(_folder.At("nothing"));
-        foreach (
-            string path in new[] { "missing.db", "empty.db", "broken.json", "tables.db", "nothing" }
-        )
-            Assert.Equal(2, Compare("1.db", path));
-        // Both builds are the same export.
+        // The last one is the same export.
         File.Copy(_folder.At("1.db"), _folder.At("copy.db"));
-        Assert.Equal(2, Compare("1.db", "copy.db"));
-        Assert.False(Directory.Exists(_folder.At("out")));
+        foreach (
+            string path in new[]
+            {
+                "missing.db",
+                "empty.db",
+                "broken.json",
+                "tables.db",
+                "nothing",
+                "copy.db",
+            }
+        )
+            Assert.Throws<UserErrorException>(() => Compare("1.db", path));
     }
 }

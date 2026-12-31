@@ -16,10 +16,10 @@ internal sealed class ColumnChecks(IReadOnlyList<TablePair> pairs, DataRules rul
         .OfType<string>()
         .ToHashSet(StringComparer.Ordinal);
 
-    public IEnumerable<string> Problems() =>
+    public IEnumerable<DataNote> Problems() =>
         pairs.Where(pair => pair.Newer.Rows.Count > 0).SelectMany(Problems);
 
-    private IEnumerable<string> Problems(TablePair pair)
+    private IEnumerable<DataNote> Problems(TablePair pair)
     {
         string[] gone =
         [
@@ -27,7 +27,10 @@ internal sealed class ColumnChecks(IReadOnlyList<TablePair> pairs, DataRules rul
                 .Where(column => !pair.Older.Values(column).All(Cells.IsNothing)),
         ];
         if (gone.Length > 0)
-            yield return $"{pair.Name} lost {(gone.Length == 1 ? "the column" : $"{gone.Length:N0} columns:")} {string.Join(", ", gone.Select(column => Filled(pair.Older, column)))}.";
+            yield return new DataNote(
+                pair.Name,
+                $"{pair.Name} lost {(gone.Length == 1 ? "the column" : $"{gone.Length:N0} columns:")} {string.Join(", ", gone.Select(column => Filled(pair.Older, column)))}."
+            );
         if (pair.Older.Rows.Count < 2 || pair.Newer.Rows.Count < 2)
             yield break;
         foreach (string column in pair.Columns)
@@ -37,7 +40,10 @@ internal sealed class ColumnChecks(IReadOnlyList<TablePair> pairs, DataRules rul
             if (before.Count > 1 && after.Count == 1)
             {
                 string value = after.First();
-                yield return $"{pair.Name}.{column} holds {(value.Length == 0 ? "nothing" : value)} in all {DataComparer.Rows(pair.Newer.Rows.Count)}. Before it held {before.Count:N0} different values.";
+                yield return new DataNote(
+                    $"{pair.Name}.{column}",
+                    $"{pair.Name}.{column} holds {(value.Length == 0 ? "nothing" : value)} in all {DataComparer.Rows(pair.Newer.Rows.Count)}. Before it held {before.Count:N0} different values."
+                );
                 continue;
             }
 
@@ -47,11 +53,14 @@ internal sealed class ColumnChecks(IReadOnlyList<TablePair> pairs, DataRules rul
                 oldFilled >= 10
                 && 2L * newFilled * pair.Older.Rows.Count < (long)oldFilled * pair.Newer.Rows.Count
             )
-                yield return $"{pair.Name}.{column} lost most of its values. {newFilled:N0} of {DataComparer.Rows(pair.Newer.Rows.Count)} have one, before {oldFilled:N0} of {pair.Older.Rows.Count:N0}.";
+                yield return new DataNote(
+                    $"{pair.Name}.{column}",
+                    $"{pair.Name}.{column} lost most of its values. {newFilled:N0} of {DataComparer.Rows(pair.Newer.Rows.Count)} have one, before {oldFilled:N0} of {pair.Older.Rows.Count:N0}."
+                );
         }
     }
 
-    public IEnumerable<string> NewColumns() =>
+    public IEnumerable<DataNote> NewColumns() =>
         pairs
             .Select(pair =>
                 (
@@ -63,7 +72,10 @@ internal sealed class ColumnChecks(IReadOnlyList<TablePair> pairs, DataRules rul
                 )
             )
             .Where(item => item.Columns.Length > 0)
-            .Select(item => $"{item.Name}: {string.Join(", ", item.Columns)}");
+            .Select(item => new DataNote(
+                item.Name,
+                $"New columns in {item.Name}: {string.Join(", ", item.Columns)}"
+            ));
 
     /// <summary>What neither build fills, which can be a part of the export that broke long ago.</summary>
     public IEnumerable<string> NeverFilled()

@@ -44,18 +44,14 @@ internal sealed record TableChange(string Name, int OldRows, int NewRows)
     public IReadOnlyList<WideChange> Wide { get; init; } = [];
 }
 
-/// <summary>The name of a changed record in our texts.</summary>
-/// <param name="Changes">What changed, as Table.Column, or that the record is gone or renamed.</param>
-internal sealed record TextMention(
-    string Name,
-    IReadOnlyList<string> Changes,
-    IReadOnlyList<string> Places
-);
+/// <summary>Something to know about a whole table or column.</summary>
+/// <param name="Where">The table, or the column as Table.Column.</param>
+internal sealed record DataNote(string Where, string Text);
 
 internal sealed record DataChanges(
-    IReadOnlyList<string> Problems,
+    IReadOnlyList<DataNote> Problems,
     IReadOnlyList<NewValue> NewValues,
-    IReadOnlyList<string> NewColumns,
+    IReadOnlyList<DataNote> NewColumns,
     IReadOnlyList<Rename> Renames,
     IReadOnlyList<TableChange> Tables,
     IReadOnlyList<string> NeverFilled,

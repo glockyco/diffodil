@@ -23,7 +23,7 @@ internal sealed record BuildInfo(
             return null;
         try
         {
-            return JsonSerializer.Deserialize<BuildInfo>(File.ReadAllText(path), Json.Options);
+            return JsonSerializer.Deserialize(File.ReadAllText(path), DiffodilJson.Files.BuildInfo);
         }
         catch (JsonException error)
         {
@@ -34,7 +34,7 @@ internal sealed record BuildInfo(
     public void Write(string folder) =>
         File.WriteAllText(
             Path.Combine(folder, FileName),
-            JsonSerializer.Serialize(this, Json.Options) + "\n"
+            JsonSerializer.Serialize(this, DiffodilJson.Files.BuildInfo) + "\n"
         );
 
     public static KeptFile Describe(string path)

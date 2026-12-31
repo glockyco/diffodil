@@ -1,4 +1,3 @@
-using Diffodil.Builds;
 using Diffodil.Comparison;
 using Diffodil.Links;
 
@@ -13,59 +12,29 @@ internal sealed record ChangeGroup(
 )
 {
     public string Title =>
-        Changes.All(change => change.Key.Kind == MemberKind.Type) ? Type : $"{Type}.{Name}";
-}
+        Name.Length == 0 || Changes.All(change => change.Key.Kind == MemberKind.Type)
+            ? Type
+            : $"{Type}.{Name}";
 
-internal sealed class Report
-{
-    private Report(
-        BuildFolder older,
-        BuildFolder newer,
-        IReadOnlyList<ChangeGroup> groups,
-        IReadOnlyList<DeadLink> dead
-    )
-    {
-        Older = older;
-        Newer = newer;
-        Linked =
-        [
-            .. groups
-                .Where(group => group.Places.Count > 0)
-                .OrderBy(group => group.Places[0].Kind)
-                .ThenBy(group => group.Title, StringComparer.Ordinal),
-        ];
-        Other = [.. groups.Where(group => group.Places.Count == 0)];
-        Dead = dead;
-    }
-
-    public BuildFolder Older { get; }
-    public BuildFolder Newer { get; }
-    public IReadOnlyList<ChangeGroup> Linked { get; }
-    public IReadOnlyList<ChangeGroup> Other { get; }
-    public IReadOnlyList<DeadLink> Dead { get; }
-
-    /// <summary>What the reader has to know about how the builds were compared.</summary>
-    public IReadOnlyList<string> Notes { get; init; } = [];
-
-    public IEnumerable<MemberChange> Changes =>
-        Linked.Concat(Other).SelectMany(group => group.Changes);
-
-    public static Report Create(
-        BuildFolder older,
-        BuildFolder newer,
+    public static IEnumerable<ChangeGroup> Create(
         IReadOnlyList<MemberChange> changes,
-        LinkResult links,
-        IReadOnlyList<string> notes
+        IReadOnlyList<Link> links
     )
     {
-        var byType = links.Links.ToLookup(link => link.Type, StringComparer.Ordinal);
-        var groups = changes
+        var byType = links.ToLookup(link => link.Type, StringComparer.Ordinal);
+        // A type that is new or gone says so once, not again for each of its members.
+        var whole = changes
+            .Where(change => change is { Key.Kind: MemberKind.Type, Kind: not ChangeKind.Changed })
+            .ToDictionary(change => change.Key.Type, change => change.Kind, StringComparer.Ordinal);
+        return changes
             .GroupBy(change =>
-                (change.Key.Type, change.Key.Name, IsType: change.Key.Kind == MemberKind.Type)
+                whole.TryGetValue(change.Key.Type, out var kind) && kind == change.Kind
+                    ? (change.Key.Type, "", true)
+                    : (change.Key.Type, change.Key.Name, change.Key.Kind == MemberKind.Type)
             )
             .Select(group => new ChangeGroup(
                 group.Key.Type,
-                group.Key.Name,
+                group.Key.Item2,
                 [.. group],
                 [
                     .. Around(group.Key.Type)
@@ -80,7 +49,6 @@ internal sealed class Report
                         .ThenBy(place => place.Where, StringComparer.Ordinal),
                 ]
             ));
-        return new Report(older, newer, [.. groups], links.Dead) { Notes = notes };
     }
 
     /// <summary>A type and the types around it, because a link to a whole type covers what it contains.</summary>

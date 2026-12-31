@@ -74,7 +74,7 @@ internal sealed class TablePair
                 ? new TablePair(older, newer, columns, given, null) { HasGivenKey = true }
                 : With(
                     [],
-                    $"The key {string.Join(", ", given)} from the links file doesn't tell the rows of {older.Name} apart, or a build lacks one of its columns."
+                    $"The key {string.Join(", ", given)} from diffodil.toml doesn't tell the rows of {older.Name} apart, or a build lacks one of its columns."
                 );
         if (Fits(newer.DeclaredKey))
             return With(newer.DeclaredKey);

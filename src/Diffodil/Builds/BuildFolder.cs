@@ -14,7 +14,8 @@ internal sealed record BuildFolder(
 
     public string? UnityVersion { get; private init; }
 
-    public static BuildFolder Open(string path)
+    /// <param name="unityVersion">The Unity version of a build that was kept by hand and doesn't name it.</param>
+    public static BuildFolder Open(string path, string? unityVersion = null)
     {
         string full = System.IO.Path.GetFullPath(path);
         if (File.Exists(full))
@@ -35,7 +36,10 @@ internal sealed record BuildFolder(
                 throw new UserErrorException(
                     $"{path} has {NativeBinary} but not {NativeMetadata}."
                 );
-            return new BuildFolder(label, full, true, []) { UnityVersion = info?.UnityVersion };
+            return new BuildFolder(label, full, true, [])
+            {
+                UnityVersion = info?.UnityVersion ?? unityVersion,
+            };
         }
 
         string[] assemblies = [.. Directory.GetFiles(full, "*.dll").Order(StringComparer.Ordinal)];
@@ -43,7 +47,7 @@ internal sealed record BuildFolder(
             throw new UserErrorException($"{path} has neither {MainAssembly} nor {NativeBinary}.");
         return new BuildFolder(label, full, false, assemblies)
         {
-            UnityVersion = info?.UnityVersion,
+            UnityVersion = info?.UnityVersion ?? unityVersion,
         };
     }
 }

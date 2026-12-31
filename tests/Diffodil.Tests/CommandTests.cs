@@ -1,0 +1,391 @@
+using Diffodil.Builds;
+using Diffodil.Projects;
+
+namespace Diffodil.Tests;
+
+/// <summary>Runs the commands as an agent does, for an invented game in an invented Steam folder.</summary>
+[Collection(nameof(CommandTests))]
+public sealed class CommandTests : IDisposable
+{
+    private const string Game = """
+        public class Shop
+        {
+            public string Price(int coins) => coins + " coins";
+            public int Stock = 3;
+            public void Open() { System.Console.Write("open"); }
+        }
+        """;
+
+    private const string Exported =
+        "CREATE TABLE items(id TEXT PRIMARY KEY, name TEXT, price INTEGER); INSERT INTO items VALUES ('bell', 'Tin Bell', 5), ('cap', 'Moss Cap', 3), ('oar', 'Long Oar', 9);";
+
+    private readonly TestFolder _folder = new();
+
+    public CommandTests()
+    {
+        Environment.SetEnvironmentVariable(Steam.FolderVariable, _folder.At("steam"));
+        Update("100", Game, Exported);
+        string harmony = _folder.Compile(
+            "steam/steamapps/common/Marsh/BepInEx/core",
+            "0Harmony",
+            HarmonyStub.Source
+        );
+        _folder.Compile(
+            "project/mods/PriceTag/bin/Release",
+            "PriceTag",
+            """
+            using HarmonyLib;
+            [HarmonyPatch(typeof(Shop), "Price")] class PricePatch { static void Postfix(int coins) { } }
+            """,
+            Installed,
+            harmony
+        );
+        _folder.Write(
+            "project/docs/shop.md",
+            "Shop.Price writes the coins.\nThe Moss Cap costs 3.\n"
+        );
+    }
+
+    private string Installed =>
+        _folder.At("steam/steamapps/common/Marsh/Marsh_Data/Managed/Assembly-CSharp.dll");
+
+    public void Dispose()
+    {
+        Environment.SetEnvironmentVariable(Steam.FolderVariable, null);
+        _folder.Dispose();
+    }
+
+    /// <summary>Installs a build of the game and exports its data.</summary>
+    private void Update(string build, string code, string data)
+    {
+        _folder.Compile("steam/steamapps/common/Marsh/Marsh_Data/Managed", "Assembly-CSharp", code);
+        _folder.Write(
+            "steam/steamapps/appmanifest_42.acf",
+            $$"""
+            "AppState"
+            {
+            	"appid"		"42"
+            	"name"		"Marsh"
+            	"installdir"		"Marsh"
+            	"StateFlags"		"4"
+            	"buildid"		"{{build}}"
+            }
+            """
+        );
+        Directory.CreateDirectory(_folder.At("project", "exports"));
+        _folder.Database($"project/exports/{build}.sqlite", data);
+    }
+
+    private (int Exit, string Output) Run(params string[] arguments)
+    {
+        using StringWriter output = new();
+        var (console, errors) = (Console.Out, Console.Error);
+        try
+        {
+            Console.SetOut(output);
+            Console.SetError(output);
+            int exit = Commands.Run([.. arguments, "--project", _folder.At("project")]);
+            return (exit, output.ToString());
+        }
+        finally
+        {
+            Console.SetOut(console);
+            Console.SetError(errors);
+        }
+    }
+
+    private string Expect(int exit, params string[] arguments)
+    {
+        var result = Run(arguments);
+        Assert.True(exit == result.Exit, result.Output);
+        return result.Output;
+    }
+
+    private string Init() => Expect(0, "init", "--store", "../builds");
+
+    private void UpdateWithChanges() =>
+        Update(
+            "200",
+            Game.Replace(
+                    "Price(int coins) => coins",
+                    "Price(int gold) => gold",
+                    StringComparison.Ordinal
+                )
+                .Replace("Stock = 3", "Stock = 4", StringComparison.Ordinal),
+            Exported + "UPDATE items SET price = 4 WHERE id = 'cap';"
+        );
+
+    [Fact]
+    public void WritesAFileFromWhatTheProjectHolds()
+    {
+        string answer = Init();
+        Assert.Equal(
+            """
+            # What Diffodil compares after an update of the game. `diffodil guide` explains every key.
+            [game]
+            app = 42 # Marsh in Steam
+            store = "../builds"
+
+            # Built mods.
+            [mods]
+            files = [
+              "mods/*/bin/Release/*.dll",
+            ]
+
+            # Texts and code that name the game's code or its items, characters and places.
+            [text]
+            files = [
+              "docs/**/*.md",
+            ]
+
+            # The game's data that you extract from each build, as a SQLite file or a folder of JSON files.
+            [data]
+            export = "exports/{build}.sqlite"
+
+            """,
+            File.ReadAllText(_folder.At("project", ProjectFile.FileName))
+        );
+        Assert.Contains("docs/**/*.md (1 files, 1 mention", answer, StringComparison.Ordinal);
+        Assert.True(File.Exists(_folder.At("builds", "100", "Assembly-CSharp.dll")));
+        // It never replaces a file that somebody may have edited.
+        Assert.Contains("exists already", Expect(2, "init"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ListsTheGamesWhenItCannotTellWhichOneIsMeant()
+    {
+        _folder.Write(
+            "steam/steamapps/appmanifest_43.acf",
+            File.ReadAllText(_folder.At("steam/steamapps/appmanifest_42.acf"))
+                .Replace("42", "43", StringComparison.Ordinal)
+                .Replace("Marsh", "Dune", StringComparison.Ordinal)
+        );
+        _folder.Compile("steam/steamapps/common/Dune/Dune_Data/Managed", "Assembly-CSharp", Game);
+        string answer = Expect(2, "init");
+        Assert.Contains("42  Marsh", answer, StringComparison.Ordinal);
+        Assert.Contains("43  Dune", answer, StringComparison.Ordinal);
+        Expect(0, "init", "--game", "marsh");
+    }
+
+    [Fact]
+    public void FollowsAnUpdateFromCheckToDone()
+    {
+        Init();
+        string first = Expect(0, "check");
+        Assert.Contains("Not checked:\n  Code and data", first, StringComparison.Ordinal);
+        Assert.Contains("No problem: PriceTag.dll.", first, StringComparison.Ordinal);
+
+        UpdateWithChanges();
+        string answer = Expect(0, "check");
+        Assert.Contains(
+            "Marsh, build 100 to 200: 3 open changes, 2 linked to your files, 0 handled.",
+            answer,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "PriceTag.dll no longer fits, 1 problem:\n    hook PricePatch.Postfix: Shop.Price gives nothing for System.Int32 coins",
+            answer,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "Shop.Price +2 -2\n    PriceTag.dll patches it in PricePatch.Postfix\n    docs/shop.md names it in line 1",
+            answer,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "items/cap (Moss Cap) changed: price: 3, now 4\n    docs/shop.md names it in line 2",
+            answer,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("  Shop: Stock +1 -1", answer, StringComparison.Ordinal);
+
+        Assert.Contains(
+            "2 changes",
+            Expect(0, "done", "Shop.Price", "--note", "Renamed the parameter"),
+            StringComparison.Ordinal
+        );
+        Assert.Contains("1 handled", Expect(0, "check"), StringComparison.Ordinal);
+        Assert.Contains(
+            "Handled: Renamed the parameter",
+            Expect(0, "show", "Shop.Price"),
+            StringComparison.Ordinal
+        );
+        Expect(0, "done", "--rest", "--note", "Nothing to do");
+        // Everything is handled, so the next update is compared with build 200.
+        Assert.Contains(
+            "Every change up to build 200 is handled",
+            Expect(0, "check"),
+            StringComparison.Ordinal
+        );
+        Update("300", Game, Exported);
+        Assert.Contains(
+            "build 200 to 300: 3 open changes",
+            Expect(0, "check"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void OpensAHandledChangeThatChangesAgain()
+    {
+        Init();
+        UpdateWithChanges();
+        Expect(0, "check");
+        Expect(0, "done", "Shop.Price", "Shop.Stock", "--note", "Done");
+        Update(
+            "300",
+            Game.Replace("Stock = 3", "Stock = 5", StringComparison.Ordinal),
+            Exported + "UPDATE items SET price = 4 WHERE id = 'cap';"
+        );
+        // Build 100 stays the start, because the change of the cap is still open.
+        string answer = Expect(0, "check");
+        Assert.Contains("build 100 to 300: 2 open changes", answer, StringComparison.Ordinal);
+        Assert.Contains("Shop.Stock", Expect(0, "show", "--not-linked"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void KeepsOpenChangesWhenAnotherUpdateArrives()
+    {
+        Init();
+        UpdateWithChanges();
+        Expect(0, "check");
+        Update("300", Game, Exported + "UPDATE items SET price = 4 WHERE id = 'cap';");
+        Assert.Contains(
+            "build 100 to 300: 1 open change,",
+            Expect(0, "check"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void ShowsWhatDidNotChange()
+    {
+        Init();
+        UpdateWithChanges();
+        Expect(0, "check");
+        Assert.Contains(
+            "=== Shop.Open: the same in builds 100 and 200\npublic void Open()",
+            Expect(0, "show", "Shop.Open"),
+            StringComparison.Ordinal
+        );
+        foreach (string name in new[] { "Tin Bell", "items/bell" })
+            Assert.Contains(
+                "the same in builds 100 and 200\nid: `bell`\nname: `Tin Bell`\nprice: 5",
+                Expect(0, "show", name),
+                StringComparison.Ordinal
+            );
+        Assert.Contains(
+            "nothing named Shop.Gone",
+            Expect(0, "show", "Shop.Gone"),
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "+\treturn gold",
+            Expect(0, "show", "PriceTag.dll"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void EndsWithOneOnlyWhenAskedTo()
+    {
+        Init();
+        UpdateWithChanges();
+        Expect(1, "check", "--exit-code");
+        Expect(0, "check");
+        Assert.Contains("--help", Expect(2, "check", "--form", "100"), StringComparison.Ordinal);
+        Assert.Contains(
+            "It has 100, 200",
+            Expect(2, "check", "--from", "99"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void KeepsAnswersShortAndSafe()
+    {
+        Init();
+        string many = string.Concat(
+            Enumerable
+                .Range(0, 400)
+                .Select(index => $"public class Creature{index} {{ public int Age = {{0}}; }}\n")
+        );
+        Update("200", Game + many.Replace("{0}", "1", StringComparison.Ordinal), Exported);
+        Expect(0, "check");
+        Expect(0, "done", "--rest", "--note", "Start here");
+        Update(
+            "300",
+            Game + many.Replace("{0}", "2", StringComparison.Ordinal),
+            Exported + "UPDATE items SET name = 'Tin' || char(27) || '[2J Bell' WHERE id = 'bell';"
+        );
+        string answer = Expect(0, "check");
+        Assert.InRange(answer.Length, 4000, 8000);
+        Assert.Matches(@"and \d+ changes in \d+ more: Creature", answer);
+        Assert.Contains("Next:", answer, StringComparison.Ordinal);
+        Assert.InRange(Expect(0, "show", "--not-linked").Length, 4000, 8000);
+        Assert.Contains(
+            "Creature399.Age",
+            Expect(0, "show", "--not-linked", "--all"),
+            StringComparison.Ordinal
+        );
+        string bell = Expect(0, "show", "items/bell");
+        Assert.Contains("`Tin\\u001b[2J Bell`", bell, StringComparison.Ordinal);
+        Assert.DoesNotContain('\u001b', bell);
+        // The JSON holds the same text, and a program reads the code back.
+        using var json = System.Text.Json.JsonDocument.Parse(
+            Expect(0, "show", "items/bell", "--json")
+        );
+        Assert.Contains(
+            "\u001b",
+            json.RootElement.GetProperty("changes")[0].GetProperty("text").GetString()!,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void ChecksTheRestWhenOnePartCannotRun()
+    {
+        Init();
+        UpdateWithChanges();
+        File.Delete(_folder.At("project/exports/200.sqlite"));
+        string answer = Expect(0, "check");
+        Assert.Contains("Data: build 200 has no export at", answer, StringComparison.Ordinal);
+        Assert.Contains("2 open changes", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ChecksModsAgainstTheClientOfAGameWithAMonoServer()
+    {
+        const string Client = "steam/steamapps/common/Marsh";
+        _folder.Compile($"{Client}/server/server_Data/Managed", "Assembly-CSharp", Game);
+        _folder.Write($"{Client}/GameAssembly.dll", "native");
+        _folder.Write(
+            "project/diffodil.toml",
+            "game = { app = 42, folder = \"server\", store = \"../builds\" }\nmods = { files = [\"mods/**/*.dll\"] }\n"
+        );
+        Assert.Contains(
+            "has not made its assemblies",
+            Expect(0, "check"),
+            StringComparison.Ordinal
+        );
+        // The client lacks what the server has, and the mod runs in the client.
+        _folder.Compile(
+            $"{Client}/MelonLoader/Il2CppAssemblies",
+            "Assembly-CSharp",
+            "public class Shop { }"
+        );
+        Assert.Contains(
+            "PriceTag.dll no longer fits",
+            Expect(0, "check"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void NamesTheNextStepWithoutAProject()
+    {
+        Assert.Contains("diffodil init", Expect(2, "check"), StringComparison.Ordinal);
+        Init();
+        Assert.Contains("diffodil check", Expect(2, "show", "Shop"), StringComparison.Ordinal);
+    }
+}

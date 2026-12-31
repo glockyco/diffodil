@@ -1,9 +1,10 @@
-using System.Text.Json;
 using Diffodil.Comparison;
+using Diffodil.Projects;
+using Diffodil.Results;
 
 namespace Diffodil.Tests;
 
-public sealed class CodeCommandTests : IDisposable
+public sealed class CodeComparisonTests : IDisposable
 {
     private const string Old = """
         namespace Mirror { public class NetworkBehaviour { } }
@@ -46,76 +47,63 @@ public sealed class CodeCommandTests : IDisposable
 
     private readonly TestFolder _folder = new();
 
-    public CodeCommandTests()
+    public CodeComparisonTests()
     {
-        _folder.Compile("builds/1", "Assembly-CSharp", Old);
-        _folder.Compile("builds/2", "Assembly-CSharp", New);
+        Compile("1", Old);
+        Compile("2", New);
     }
 
     public void Dispose() => _folder.Dispose();
 
-    private int Run(params string[] more) =>
-        Commands
-            .Create()
-            .Parse([
-                "code",
-                _folder.At("builds", "1"),
-                _folder.At("builds", "2"),
-                "--out",
-                _folder.At("out"),
-                .. more,
-            ])
-            .Invoke();
+    private void Compile(string build, string source) =>
+        _folder.Compile($"builds/{build}", "Assembly-CSharp", source);
 
-    private JsonElement Report() =>
-        JsonDocument.Parse(File.ReadAllText(_folder.At("out", "report.json"))).RootElement;
+    private Result Run(string toml = "")
+    {
+        var project = ProjectFile.Read(
+            _folder.Write(ProjectFile.FileName, $"game.store = \"builds\"\n{toml}")
+        );
+        return Checker.Run(project, new CheckOptions("1", "2"));
+    }
 
     /// <summary>The places that depend on a member, as "kind source where".</summary>
-    private string[] Places(string type, string name) =>
+    private static string[] Places(Result result, string name) =>
         [
-            .. Report()
-                .GetProperty("linked")
-                .EnumerateArray()
-                .Where(group =>
-                    group.GetProperty("type").GetString() == type
-                    && group.GetProperty("name").GetString() == name
-                )
-                .SelectMany(group => group.GetProperty("places").EnumerateArray())
-                .Select(place =>
-                    $"{place.GetProperty("kind")} {place.GetProperty("source")} {place.GetProperty("where")}".TrimEnd()
-                ),
+            .. result
+                .Changes.Single(change => change.Name == name)
+                .Places.Select(place => $"{place.Kind} {place.Source} {place.Where}".TrimEnd()),
         ];
 
-    private string[] Names(string list) =>
+    private static string[] Names(Result result, bool linked) =>
         [
-            .. Report()
-                .GetProperty(list)
-                .EnumerateArray()
-                .Select(group => $"{group.GetProperty("type")}.{group.GetProperty("name")}"),
+            .. result
+                .Changes.Where(change => change.IsLinked == linked)
+                .Select(change => change.Name)
+                .Order(StringComparer.Ordinal),
         ];
 
-    private void Links(string toml) => _folder.Write("links.toml", toml);
+    private static string Text(Result result, string name) =>
+        result.Changes.Single(change => change.Name == name).Text;
 
     [Fact]
-    public void WritesAReportThatGitIgnores()
+    public void NamesEachChangedMemberWithItsDiff()
     {
-        Assert.Equal(0, Run());
+        var result = Run();
         Assert.Equal(
             [
+                "Player.Bag.Slots",
                 "Player.Damage",
                 "Player.Mana",
                 "Player.Tick",
                 "Player.UserCode_CmdFish__Int32",
                 "Player.secret",
-                "Player.Bag.Slots",
                 "Table.Rows",
             ],
-            Names("other")
+            Names(result, linked: false)
         );
-        Assert.Equal("*\n", File.ReadAllText(_folder.At("out", ".gitignore")));
         Assert.Contains(
-            "+\treturn level * 4;",
-            File.ReadAllText(_folder.At("out", "diffs", "Player.diff")),
+            "-\treturn level * 3;\n+\treturn level * 4;",
+            Text(result, "Player.Damage"),
             StringComparison.Ordinal
         );
     }
@@ -125,21 +113,23 @@ public sealed class CodeCommandTests : IDisposable
     {
         const string Body =
             "System.Console.Write(1); System.Console.Write(2); System.Console.Write(3);";
-        _folder.Compile(
-            "builds/1",
-            "Assembly-CSharp",
-            $"public class Guild {{ public void Invite(bool open) {{ {Body} }} }}"
-        );
-        _folder.Compile(
-            "builds/2",
-            "Assembly-CSharp",
+        Compile("1", $"public class Guild {{ public void Invite(bool open) {{ {Body} }} }}");
+        Compile(
+            "2",
             $"public class Guild {{ public void Invite(bool open) {{ if (open) {{ {Body} }} }} }}"
         );
-        Assert.Equal(0, Run());
-        string diff = File.ReadAllText(_folder.At("out", "diffs", "Guild.diff"));
+        string diff = Text(Run(), "Guild.Invite");
         Assert.Contains("+\tif (open)", diff, StringComparison.Ordinal);
-        Assert.DoesNotContain("-\tSystem.Console", diff, StringComparison.Ordinal);
-        Assert.DoesNotContain("+\t\tConsole.Write", diff, StringComparison.Ordinal);
+        Assert.Contains(" \t\tConsole.Write(1);", diff, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReportsANewTypeOnce()
+    {
+        Compile("2", Old + "public class Fresh { public int One; public int Two() => 2; }");
+        var change = Assert.Single(Run().Changes);
+        Assert.Equal(("Fresh", "new"), (change.Name, change.What));
+        Assert.Contains("+public int One;", change.Text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -163,17 +153,16 @@ public sealed class CodeCommandTests : IDisposable
             _folder.At("builds", "1", "Assembly-CSharp.dll"),
             harmony
         );
-        Links("""mods = { files = ["mods/*.dll"] }""");
-        Assert.Equal(0, Run("--links", _folder.At("links.toml")));
+        var result = Run("""mods = { files = ["mods/*.dll"] }""");
         Assert.Equal(
-            ["Player.Tick", "Player.Damage", "Player.Mana", "Player.secret"],
-            Names("linked")
+            ["Player.Damage", "Player.Mana", "Player.Tick", "Player.secret"],
+            Names(result, linked: true)
         );
-        Assert.Equal(["patches Mod.dll TickPatch.Postfix"], Places("Player", "Tick"));
+        Assert.Equal(["Patches Mod.dll TickPatch.Postfix"], Places(result, "Player.Tick"));
         // Other.Damage calls the overload that stayed the same.
-        Assert.Equal(["calls Mod.dll Use.Later"], Places("Player", "Damage"));
-        Assert.Equal(["reads Mod.dll Use.Read"], Places("Player", "Mana"));
-        Assert.Equal(["namedInString Mod.dll Use.Secret"], Places("Player", "secret"));
+        Assert.Equal(["Calls Mod.dll Use.Later"], Places(result, "Player.Damage"));
+        Assert.Equal(["Reads Mod.dll Use.Read"], Places(result, "Player.Mana"));
+        Assert.Equal(["NamedInString Mod.dll Use.Secret"], Places(result, "Player.secret"));
     }
 
     [Fact]
@@ -189,7 +178,7 @@ public sealed class CodeCommandTests : IDisposable
             """
         );
         _folder.Write("code/page.py", "x = 1\n# code-fact: player.damage\n");
-        Links(
+        var result = Run(
             """
             text = { files = ["code/*.py"] }
             [[structured]]
@@ -201,10 +190,10 @@ public sealed class CodeCommandTests : IDisposable
             only = { variants = "main" }
             """
         );
-        Assert.Equal(0, Run("--links", _folder.At("links.toml")));
+        Assert.Empty(result.DeadLinks);
         Assert.Equal(
-            ["structured code/page.py 2 (player.damage)", "structured facts.json player.damage"],
-            Places("Player", "Damage")
+            ["Structured code/page.py 2 (player.damage)", "Structured facts.json player.damage"],
+            Places(result, "Player.Damage")
         );
     }
 
@@ -219,29 +208,25 @@ public sealed class CodeCommandTests : IDisposable
             See Player.Mana and Player.Missing and player.damage.
             """
         );
-        Links("""text = { files = ["docs/**/*.ts"] }""");
-        Assert.Equal(0, Run("--links", _folder.At("links.toml")));
-        Assert.Equal(["citation docs/a.ts 1"], Places("Player", "Damage"));
-        Assert.Equal(["citation docs/a.ts 1"], Places("Player", "UserCode_CmdFish__Int32"));
-        Assert.Equal(["citation docs/a.ts 2"], Places("Player.Bag", "Slots"));
+        var result = Run("""text = { files = ["docs/**/*.ts"] }""");
+        Assert.Empty(result.DeadLinks);
+        Assert.Equal(["Citation docs/a.ts 1"], Places(result, "Player.Damage"));
+        Assert.Equal(["Citation docs/a.ts 1"], Places(result, "Player.UserCode_CmdFish__Int32"));
+        Assert.Equal(["Citation docs/a.ts 2"], Places(result, "Player.Bag.Slots"));
         // The key of a text table stands for the table.
-        Assert.Equal(["citation docs/a.ts 2"], Places("Table", "Rows"));
-        Assert.Equal(["mention docs/a.ts 3"], Places("Player", "Mana"));
-        Assert.Equal(["Player.Tick", "Player.secret"], Names("other"));
+        Assert.Equal(["Citation docs/a.ts 2"], Places(result, "Table.Rows"));
+        Assert.Equal(["Mention docs/a.ts 3"], Places(result, "Player.Mana"));
+        Assert.Equal(["Player.Tick", "Player.secret"], Names(result, linked: false));
     }
 
     [Fact]
     public void AcceptsACitationOfWhatOnlyTheNewBuildHas()
     {
-        _folder.Compile(
-            "builds/2",
-            "Assembly-CSharp",
-            New.Replace("Tick()", "Tock()", StringComparison.Ordinal)
-        );
+        Compile("2", New.Replace("Tick()", "Tock()", StringComparison.Ordinal));
         _folder.Write("docs/a.md", "Source: server-scripts/Player.cs:Tock\n");
-        Links("""text = { files = ["docs/*.md"] }""");
-        Assert.Equal(0, Run("--links", _folder.At("links.toml")));
-        Assert.Equal(["Player.Tock"], Names("linked"));
+        var result = Run("""text = { files = ["docs/*.md"] }""");
+        Assert.Empty(result.DeadLinks);
+        Assert.Equal(["Player.Tock"], Names(result, linked: true));
     }
 
     [Theory]
@@ -249,38 +234,45 @@ public sealed class CodeCommandTests : IDisposable
     [InlineData("server-scripts/Player.cs:120", "Player.cs:120")]
     [InlineData("server-scripts/Player.cs", "Player.cs without a member")]
     [InlineData("server-scripts/Nobody.cs:Damage", "Nobody.cs:Damage")]
-    public void FailsForACitationThatNamesNoMember(string citation, string target)
+    public void ReportsACitationThatNamesNoMember(string citation, string target)
     {
         _folder.Write(
             "docs/a.md",
             $"Source: {citation}\nPlain text about Player.Gone and Nobody.cs:Damage2.\n"
         );
-        Links("""text = { files = ["docs/*.md"] }""");
-        Assert.Equal(1, Run("--links", _folder.At("links.toml")));
-        var dead = Assert.Single(Report().GetProperty("dead").EnumerateArray());
-        Assert.Equal(target, dead.GetProperty("target").GetString());
-        Assert.Contains(
-            $"docs/a.md:1 names {target}",
-            File.ReadAllText(_folder.At("out", "report.md")),
-            StringComparison.Ordinal
+        Assert.Equal(
+            [$"docs/a.md:1 names {target}, which neither build has"],
+            Run("""text = { files = ["docs/*.md"] }""").DeadLinks
         );
     }
 
     [Fact]
-    public void FailsForAStructuredEntryThatNamesNoMember()
+    public void ReportsAStructuredEntryThatNamesNoMember()
     {
         _folder.Write("facts.json", """[{ "type": "Player", "member": "Gone" }]""");
-        Links("structured = [{ files = [\"facts.json\"] }]");
-        Assert.Equal(1, Run("--links", _folder.At("links.toml")));
+        Assert.Single(Run("structured = [{ files = [\"facts.json\"] }]").DeadLinks);
     }
 
     [Theory]
-    [InlineData("""text = { files = ["nothing/*.md"] }""")]
-    [InlineData("""texts = { files = ["links.toml"] }""")]
-    public void RefusesALinksFileThatWouldFindNothing(string toml)
+    [InlineData("""text = { files = ["nothing/*.md"] }""", "nothing/*.md")]
+    [InlineData("""text = { files = ["/elsewhere/*.md"] }""", "outside the root")]
+    [InlineData("""texts = { files = ["diffodil.toml"] }""", "It can have root, game, mods, text")]
+    [InlineData("""text = { files = ["docs\guide.md"] }""", "single quotes")]
+    public void RefusesAFileThatWouldHideLinks(string toml, string message) =>
+        Assert.Contains(
+            message,
+            Assert.Throws<UserErrorException>(() => Run(toml)).Message,
+            StringComparison.Ordinal
+        );
+
+    [Fact]
+    public void AcceptsAnAbsolutePathInsideTheRoot()
     {
-        Links(toml);
-        Assert.Equal(2, Run("--links", _folder.At("links.toml")));
+        string path = _folder.Write("docs/a.md", "See Player.Mana.").Replace('\\', '/');
+        Assert.Equal(
+            ["Mention docs/a.md 1"],
+            Places(Run($"text = {{ files = [\"{path}\"] }}"), "Player.Mana")
+        );
     }
 
     [Fact]
