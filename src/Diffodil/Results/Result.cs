@@ -36,6 +36,12 @@ internal sealed record Change(
     /// <summary>The name that players know, when it differs from the key.</summary>
     public string? Title { get; init; }
 
+    /// <summary>The class that a new type extends.</summary>
+    public string? Extends { get; init; }
+
+    /// <summary>Its new fields that the game's files fill, or null when it has none.</summary>
+    public IReadOnlyList<NewField>? NewFields { get; init; }
+
     /// <summary>Whether it may be a mistake of the export or the comparison, so somebody has to look first.</summary>
     public bool IsProblem { get; init; }
 
@@ -54,6 +60,10 @@ internal sealed record Change(
             SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\u001f', parts)))
         )[..12];
 }
+
+/// <summary>A new field that the game's files fill, so that a data export may have to read it.</summary>
+/// <param name="Users">Our mods that use it and files that cite it.</param>
+internal sealed record NewField(string Name, string Type, IReadOnlyList<string> Users);
 
 /// <summary>Whether one mod of ours fits the new build.</summary>
 /// <param name="Problems">What broke since the old build, or everything when there is no old build.</param>

@@ -42,6 +42,9 @@ internal static class CodeComparison
             ];
         var links = LinkReader.Read(project, before, after, gameAssemblies);
         var source = older.IsNative ? null : new SourceDiff(references);
+        var users = links
+            .Links.Where(link => link.Place.Kind != LinkKind.UsesType && link.Member is not null)
+            .ToLookup(link => (link.Type, link.Member!), link => link.Place.Source);
         return new CodeResult(
             [
                 .. ChangeGroup
@@ -49,15 +52,36 @@ internal static class CodeComparison
                         changes,
                         [.. links.Links, .. FieldLinks.Read(changes, links.Links, after)]
                     )
-                    .Select(group => ToChange(group, source)),
+                    .Select(group => ToChange(group, source, users)),
             ],
             [.. links.Dead.Select(dead => dead.Message)],
             notes
         );
     }
 
-    private static Change ToChange(ChangeGroup group, SourceDiff? source) =>
-        new(
+    private static Change ToChange(
+        ChangeGroup group,
+        SourceDiff? source,
+        ILookup<(string, string), string> users
+    )
+    {
+        NewField[] fields =
+        [
+            .. group
+                .Changes.Where(change =>
+                    change is { Kind: ChangeKind.Added, Member.DataType: not null }
+                )
+                .Select(change => new NewField(
+                    change.Key.Name,
+                    change.Member.DataType!,
+                    [
+                        .. users[(change.Key.Type, change.Key.Name)]
+                            .Distinct(StringComparer.Ordinal)
+                            .Order(StringComparer.Ordinal),
+                    ]
+                )),
+        ];
+        return new Change(
             Area.Code,
             group.Title,
             group.Type,
@@ -77,7 +101,16 @@ internal static class CodeComparison
                         .Distinct(StringComparer.Ordinal)
                         .Select(text => text.TrimEnd('\n'))
                 )
-        );
+        )
+        {
+            Extends = group
+                .Changes.FirstOrDefault(change =>
+                    change is { Kind: ChangeKind.Added, Key.Kind: MemberKind.Type }
+                )
+                ?.Member.Base,
+            NewFields = fields.Length == 0 ? null : fields,
+        };
+    }
 
     private static string State(ChangeGroup group, bool isNative) =>
         string.Join(

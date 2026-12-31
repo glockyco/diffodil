@@ -81,12 +81,16 @@ internal sealed class MonoReader : IDisposable
     {
         public int Token { get; init; }
         public IReadOnlyList<string> Aliases { get; init; } = [];
+        public string? Base { get; init; }
+        public string? DataType { get; init; }
 
         public Member Digest(string assembly) =>
             new(Key, Hash(Declaration), Body.Count == 0 ? "" : Hash(string.Join('\n', Body)))
             {
                 Token = Token,
                 Aliases = Aliases,
+                Base = Base,
+                DataType = DataType,
                 Texts =
                 [
                     .. Body.Where(line => line.StartsWith(TextOperand, StringComparison.Ordinal))
@@ -127,6 +131,7 @@ internal sealed class MonoReader : IDisposable
         )
         {
             Token = type.MetadataToken.ToInt32(),
+            Base = DataFields.Base(type),
         };
 
         var owners = AccessorOwners(type);
@@ -190,6 +195,7 @@ internal sealed class MonoReader : IDisposable
     )
     {
         GeneratedNames unscoped = new();
+        bool holdsData = DataFields.AreIn(type);
         foreach (
             var field in type.Fields.Where(field =>
                 !field.Name.Contains('<', StringComparison.Ordinal)
@@ -213,6 +219,7 @@ internal sealed class MonoReader : IDisposable
             )
             {
                 Token = field.MetadataToken.ToInt32(),
+                DataType = holdsData ? DataFields.TypeOf(field) : null,
             };
         }
     }
@@ -360,8 +367,13 @@ internal sealed class MonoReader : IDisposable
                     body.Variables.Select(local => names.Normalize(local.VariableType.FullName))
                 ),
         };
+        bool numbersSyncVars = NumbersSyncVars(method);
         foreach (var instruction in body.Instructions)
-            lines.Add($"{instruction.OpCode.Name} {Operand(instruction.Operand, At, names)}");
+            lines.Add(
+                numbersSyncVars && instruction.OpCode.Code == Code.Ldc_I8
+                    ? "ldc.i8 bit"
+                    : $"{instruction.OpCode.Name} {Operand(instruction.Operand, At, names)}"
+            );
         foreach (var handler in body.ExceptionHandlers)
         {
             lines.Add(
@@ -371,6 +383,23 @@ internal sealed class MonoReader : IDisposable
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// Whether Mirror wrote the method for its SyncVars. It gives each one a bit in their order, so a new SyncVar changes the
+    /// numbers of all that follow, also in derived classes.
+    /// </summary>
+    private static bool NumbersSyncVars(MethodDefinition method)
+    {
+        const string setter = "set_Network";
+        return method.Name is "SerializeSyncVars" or "DeserializeSyncVars"
+            || method.Name.StartsWith(setter, StringComparison.Ordinal)
+                && method.DeclaringType.Fields.Any(field =>
+                    field.Name == method.Name[setter.Length..]
+                    && field.CustomAttributes.Any(attribute =>
+                        attribute.AttributeType.Name == "SyncVarAttribute"
+                    )
+                );
     }
 
     private string Operand(object? operand, Func<Instruction?, int> at, GeneratedNames names) =>

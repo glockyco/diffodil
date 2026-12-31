@@ -56,8 +56,8 @@ internal sealed class Checker
             ?? (store.Builds is [.., var newest] ? newest : throw NoBuild(store));
         var done = DoneFile.Load(_project.Folder);
         string? from = options.From ?? Start(store, done, to);
-        var newer = Open(store.Find(to));
-        var older = from is null ? null : Open(store.Find(from));
+        var newer = Open(store, to);
+        var older = from is null ? null : Open(store, from);
         bool isHandled =
             older is not null
             && older.Path == newer.Path
@@ -94,7 +94,7 @@ internal sealed class Checker
             DeadLinks = _deadLinks,
             Notes = _notes,
             Empty = _empty,
-            Sources = new Sources(newer.Path, _project.ExportOf(newer.Label)),
+            Sources = new Sources(newer.Source, _project.ExportOf(newer.Label)),
         };
 
     private void CompareCode(BuildFolder older, BuildFolder newer)
@@ -150,7 +150,17 @@ internal sealed class Checker
             project.Game.Assemblies
         );
 
-    private BuildFolder Open(string path) => BuildFolder.Open(path, _project.Game.UnityVersion);
+    /// <summary>Opens a build by its number or path. "27780548=path" gives the build at a path its number.</summary>
+    private BuildFolder Open(BuildStore store, string build)
+    {
+        int name = build.IndexOf('=', StringComparison.Ordinal);
+        if (name <= 0 || Path.Exists(build))
+            return BuildFolder.Open(store.Find(build), _project.Game);
+        return BuildFolder.Open(store.Find(build[(name + 1)..]), _project.Game) with
+        {
+            Label = build[..name],
+        };
+    }
 
     /// <summary>
     /// The build to compare with. As long as changes are open, that stays the same one, or an update that arrives meanwhile would

@@ -1,6 +1,8 @@
+using Diffodil.Projects;
+
 namespace Diffodil.Builds;
 
-/// <summary>A kept build to compare: a folder of the store, or a single Mono assembly.</summary>
+/// <summary>A build to compare: a folder of the store, the folder of a game, or a single Mono assembly.</summary>
 internal sealed record BuildFolder(
     string Label,
     string Path,
@@ -14,10 +16,22 @@ internal sealed record BuildFolder(
 
     public string? UnityVersion { get; private init; }
 
-    /// <param name="unityVersion">The Unity version of a build that was kept by hand and doesn't name it.</param>
-    public static BuildFolder Open(string path, string? unityVersion = null)
+    /// <summary>The path that it was opened with, which opens it again.</summary>
+    public string Source { get; private init; } = Path;
+
+    /// <summary>The metadata of an IL2CPP build, which lies elsewhere in the folder of a game.</summary>
+    public string Metadata { get; private init; } = System.IO.Path.Combine(Path, NativeMetadata);
+
+    /// <param name="game">What the project says about the game, such as the Unity version of builds that don't name it.</param>
+    public static BuildFolder Open(string path, GameRules game)
     {
         string full = System.IO.Path.GetFullPath(path);
+        return Open(path, full, game) with { Source = full };
+    }
+
+    private static BuildFolder Open(string path, string full, GameRules game)
+    {
+        string? unityVersion = game.UnityVersion;
         if (File.Exists(full))
             return new BuildFolder(
                 System.IO.Path.GetFileName(full),
@@ -27,6 +41,8 @@ internal sealed record BuildFolder(
             );
         if (!Directory.Exists(full))
             throw new UserErrorException($"The build was not found: {path}");
+        if (OpenGame(full, game) is { } installed)
+            return installed;
 
         var info = BuildInfo.Read(full);
         string label = info?.BuildId ?? System.IO.Path.GetFileName(full);
@@ -50,4 +66,37 @@ internal sealed record BuildFolder(
             UnityVersion = info?.UnityVersion ?? unityVersion,
         };
     }
+
+    /// <summary>A copy of the whole game, or null when the folder is something else.</summary>
+    private static BuildFolder? OpenGame(string folder, GameRules game)
+    {
+        static bool IsGame(string folder) =>
+            Directory.Exists(folder) && Directory.EnumerateDirectories(folder, "*_Data").Any();
+
+        string part = System.IO.Path.Combine(folder, game.Folder ?? "");
+        string code = IsGame(part) ? part : folder;
+        if (!IsGame(code))
+            return null;
+        var install = GameInstall.Find(code, game.Assemblies);
+        string label = Manifest(folder, game.App)?.BuildId ?? System.IO.Path.GetFileName(folder);
+        bool isNative = System.IO.Path.GetFileName(install.CodeFiles[0]) == NativeBinary;
+        BuildFolder build = new(
+            label,
+            System.IO.Path.GetDirectoryName(install.CodeFiles[0])!,
+            isNative,
+            isNative ? [] : install.CodeFiles
+        )
+        {
+            UnityVersion = install.UnityVersion ?? game.UnityVersion,
+        };
+        return isNative ? build with { Metadata = install.CodeFiles[1] } : build;
+    }
+
+    /// <summary>Steam's manifest, when somebody kept it with the copy of the game.</summary>
+    private static AppManifest? Manifest(string folder, long app) =>
+        new[] { folder, System.IO.Path.GetDirectoryName(folder) ?? folder }
+            .Select(place => System.IO.Path.Combine(place, $"appmanifest_{app}.acf"))
+            .Where(File.Exists)
+            .Select(AppManifest.Read)
+            .FirstOrDefault();
 }

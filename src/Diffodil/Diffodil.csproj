@@ -4,7 +4,8 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>diffodil</ToolCommandName>
     <PackageId>Diffodil</PackageId>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>glockyco</Authors>
     <Description>Shows what changed in a Unity game's code and data and which of our mods and texts depend on it.</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

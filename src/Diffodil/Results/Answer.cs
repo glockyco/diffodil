@@ -72,6 +72,7 @@ internal sealed class Answer(bool all)
         WriteDeadLinks(result);
         WriteProblems(problems);
         WriteLinked(linked);
+        WriteNewFields(open);
         WriteNotLinked(others);
         if (result.Notes.Count > 0)
             Section("Notes:", result.Notes.Select(item => $"  {item}"));
@@ -125,6 +126,46 @@ internal sealed class Answer(bool all)
         );
     }
 
+    private void WriteNewFields(Change[] open)
+    {
+        var fields = NewFields(open);
+        if (fields.Count == 0)
+            return;
+        int count = open.Sum(change => change.NewFields?.Count ?? 0);
+        Section(
+            $"New data fields ({count}). If you export the game's data, decide whether it needs them:",
+            []
+        );
+        AddList(
+            fields,
+            line => $"  {line}",
+            _length + 1200,
+            left => $"  and those of {left.Count} more: diffodil show --new-fields"
+        );
+    }
+
+    /// <summary>One line for each type with new fields, those that no mod uses and no file cites first.</summary>
+    public static IReadOnlyList<string> NewFields(IEnumerable<Change> changes) =>
+        [
+            .. changes
+                .SelectMany(change =>
+                    (change.NewFields ?? []).Select(field => (Change: change, Field: field))
+                )
+                .GroupBy(item => (IsUsed: item.Field.Users.Count > 0, item.Change.Group))
+                .OrderBy(group => group.Key.IsUsed)
+                .Select(group =>
+                {
+                    string extends = group.First().Change.Extends is { } parent
+                        ? $" (new, extends {parent})"
+                        : "";
+                    var names = group.Select(item =>
+                        $"{item.Field.Name} {item.Field.Type}"
+                        + (group.Key.IsUsed ? $" ({Some(item.Field.Users, 2)})" : "")
+                    );
+                    return $"{(group.Key.IsUsed ? "Used or cited:" : "Nothing of yours uses or cites")} {group.Key.Group}{extends}: {string.Join(", ", names)}";
+                }),
+        ];
+
     private void WriteNotLinked(Change[] others)
     {
         if (others.Length == 0)
@@ -163,7 +204,13 @@ internal sealed class Answer(bool all)
             left => $"  {Some(left.Select(mod => mod.Mod), 10)} also no longer fit."
         );
         if (fitting.Length > 0)
+        {
             Add($"  No {(result.Old is null ? "" : "new ")}problem: {Some(fitting, 12)}.");
+            Add(
+                "  This checks that what a mod uses still exists, not that it still does the same."
+            );
+        }
+
         int known = result.Mods.Sum(mod => mod.Known.Count);
         int unclear = result.Mods.Sum(mod => mod.CannotCheck.Count);
         if (known > 0)
@@ -208,6 +255,8 @@ internal sealed class Answer(bool all)
     /// <summary>How much of the code changed, or what happened to it.</summary>
     private static string Size(Change change)
     {
+        if (change is { What: "new", Extends: { } parent })
+            return $"new, extends {parent}";
         if (change.Area == Area.Data || change.Text.Length == 0 || change.What is "new" or "gone")
             return change.What;
         string[] lines = change.Text.Split('\n');

@@ -65,7 +65,7 @@ internal static partial class NativeBuilds
                 $"{build.Path} doesn't say its Unity version. Add it as unity_version under [game] in diffodil.toml, such as \"6000.3.23f1\"."
             );
         byte[] binary = File.ReadAllBytes(Path.Combine(build.Path, BuildFolder.NativeBinary));
-        byte[] metadata = File.ReadAllBytes(Path.Combine(build.Path, BuildFolder.NativeMetadata));
+        byte[] metadata = File.ReadAllBytes(build.Metadata);
         try
         {
             if (!LibCpp2IlMain.Initialize(binary, metadata, UnityVersion.Parse(version)))

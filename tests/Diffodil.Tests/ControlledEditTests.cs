@@ -22,6 +22,20 @@ public sealed class ControlledEditTests(ControlledEditTests.Builds builds)
                 """public int Hit(int a){ return a*3+8; }"""
             },
             {
+                "SyncVarBit",
+                "NetworkGold",
+                false,
+                """class SyncVarAttribute : Attribute {} [SyncVar] int Gold; public int NetworkGold { set { Set(value, 1L << 40); } } void Set(int a, long bit) {}""",
+                """class SyncVarAttribute : Attribute {} [SyncVar] int Gold; public int NetworkGold { set { Set(value, 1L << 41); } } void Set(int a, long bit) {}"""
+            },
+            {
+                "OtherBit",
+                "NetworkGold",
+                true,
+                """int Gold; public int NetworkGold { set { Set(value, 1L << 40); } } void Set(int a, long bit) {}""",
+                """int Gold; public int NetworkGold { set { Set(value, 1L << 41); } } void Set(int a, long bit) {}"""
+            },
+            {
                 "FloatConst",
                 "Hit",
                 true,

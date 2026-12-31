@@ -41,6 +41,12 @@ internal sealed record Member(MemberKey Key, string Declaration, string Body)
     /// <summary>The fields that its code uses, as Type.Field. Empty for an IL2CPP build.</summary>
     public IReadOnlyList<string> Fields { get; init; } = [];
 
+    /// <summary>The class that a type extends.</summary>
+    public string? Base { get; init; }
+
+    /// <summary>The type of a field that Unity fills from the game's files. Null for others and for an IL2CPP build.</summary>
+    public string? DataType { get; init; }
+
     /// <summary>Everything that decides whether it changed, as one text.</summary>
     public string Digest =>
         string.Join(

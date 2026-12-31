@@ -225,9 +225,7 @@ internal static partial class Initializer
             return null;
         try
         {
-            return CodeComparison.ReadCatalog(
-                BuildFolder.Open(store.Find(newest), project.Game.UnityVersion)
-            );
+            return CodeComparison.ReadCatalog(BuildFolder.Open(store.Find(newest), project.Game));
         }
         catch (UserErrorException)
         {

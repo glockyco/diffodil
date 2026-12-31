@@ -12,7 +12,8 @@ internal sealed record ShowOptions(
     bool Linked,
     bool NotLinked,
     bool Problems,
-    bool Empty
+    bool Empty,
+    bool NewFields = false
 )
 {
     public bool Fits(Change change) =>
@@ -38,6 +39,12 @@ internal static class Viewer
     {
         if (options.Empty)
             return ([], result.Empty.Count == 0 ? ["None."] : result.Empty);
+        if (options.NewFields)
+        {
+            var fields = Answer.NewFields(result.Changes.Where(change => change.IsOpen));
+            return ([], fields.Count == 0 ? ["None."] : fields);
+        }
+
         List<Change> changes = [.. result.Changes.Where(options.Fits)];
         List<string> others = [];
         foreach (string name in options.Names)
@@ -56,7 +63,7 @@ internal static class Viewer
         if (options.Names.Count == 0 && changes.Count == 0)
             others.Add(
                 options is { Linked: false, NotLinked: false, Problems: false }
-                    ? "Name a change, or add --linked, --not-linked, --problems or --empty."
+                    ? "Name a change, or add --linked, --not-linked, --problems, --new-fields or --empty."
                     : "None."
             );
         return ([.. changes.Distinct()], others);
@@ -111,7 +118,7 @@ internal static class Viewer
     {
         if (result.Sources.Code is not { } path)
             return null;
-        var build = BuildFolder.Open(path, project.Game.UnityVersion);
+        var build = BuildFolder.Open(path, project.Game);
         var catalog = CodeComparison.ReadCatalog(build);
         int dot = name.LastIndexOf('.');
         Member[] members =

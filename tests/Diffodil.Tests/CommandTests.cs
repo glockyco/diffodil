@@ -391,6 +391,116 @@ public sealed class CommandTests : IDisposable
     }
 
     [Fact]
+    public void ListsNewDataFieldsAndWhoNamesThem()
+    {
+        const string unity = """
+            using System;
+            public class ScriptableObject { }
+            [AttributeUsage(AttributeTargets.Field)] public class SerializeField : Attribute { }
+            """;
+        const string skill = "public class Skill : ScriptableObject { public int Power; }";
+        Update("100", Game, Exported);
+        Init();
+        string library = _folder.Compile("unity", "UnityEngine.CoreModule", unity);
+        void Install(string build, string code)
+        {
+            Update(build, Game, Exported);
+            _folder.Compile(
+                "steam/steamapps/common/Marsh/Marsh_Data/Managed",
+                "Assembly-CSharp",
+                Game + code,
+                library
+            );
+        }
+
+        Install("150", skill);
+        Expect(0, "check");
+        Expect(0, "done", "--rest", "--note", "nothing");
+        _folder.Write("project/docs/skill.md", "Source: server-scripts/Skill.cs:Reach.\n");
+        Install(
+            "200",
+            """
+            public class Skill : ScriptableObject
+            {
+                public int Power; public float Reach; [SerializeField] private string[] tags;
+                private int cache; public static int Count; public readonly int Fixed; [System.NonSerialized] public int Now;
+                public System.Collections.Generic.Dictionary<int, int> Lookup;
+            }
+            public class Aegis : Skill { public System.Collections.Generic.List<int> Wards; }
+            public class Helper { public int Plain; }
+            """
+        );
+        string answer = Expect(0, "check");
+        Assert.Contains(
+            """
+            New data fields (3). If you export the game's data, decide whether it needs them:
+              Nothing of yours uses or cites Aegis (new, extends Skill): Wards List<int>
+              Nothing of yours uses or cites Skill: tags string[]
+              Used or cited: Skill: Reach float (docs/skill.md)
+            """,
+            answer,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("Aegis: new, extends Skill", answer, StringComparison.Ordinal);
+        Assert.StartsWith(
+            "Nothing of yours uses or cites Aegis",
+            Expect(0, "show", "--new-fields"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void ComparesCopiesOfTheWholeGame()
+    {
+        Init();
+        void Copy(string name, string build, string code, string manifest)
+        {
+            // The game's own folder has no code to compare, as with an IL2CPP game that is too new.
+            Directory.CreateDirectory(_folder.At("copies", name, "Marsh_Data"));
+            _folder.Compile($"copies/{name}/server/server_Data/Managed", "Assembly-CSharp", code);
+            _folder.Compile(
+                $"copies/{name}/server/server_Data/Managed",
+                "Other",
+                "class Other { }"
+            );
+            if (manifest.Length > 0)
+                _folder.Write(
+                    $"copies/{name}/{manifest}",
+                    $"\"appid\" \"42\"\n\"name\" \"Marsh\"\n\"installdir\" \"Marsh\"\n\"StateFlags\" \"4\"\n\"buildid\" \"{build}\"\n"
+                );
+        }
+
+        _folder.Write(
+            "project/diffodil.toml",
+            "[game]\napp = 42\nfolder = \"server\"\nstore = \"../none\"\n[text]\nfiles = [\"docs/*.md\"]\n[data]\nexport = \"exports/{build}.sqlite\"\n"
+        );
+        Copy("old", "100", Game, "appmanifest_42.acf");
+        Copy("new", "200", Game.Replace("Stock = 3", "Stock = 4", StringComparison.Ordinal), "");
+        _folder.Database(
+            "project/exports/200.sqlite",
+            Exported + "UPDATE items SET price = 4 WHERE id = 'cap';"
+        );
+
+        // The first is named by its manifest, the second by hand.
+        string answer = Expect(
+            0,
+            "check",
+            "--from",
+            _folder.At("copies/old"),
+            "--to",
+            "200=" + _folder.At("copies/new/server")
+        );
+        Assert.Contains("build 100 to 200: 2 open changes", answer, StringComparison.Ordinal);
+        Assert.Contains("Shop: Stock +1 -1", answer, StringComparison.Ordinal);
+        Assert.Contains("price: 3, now 4", answer, StringComparison.Ordinal);
+        Assert.Contains(
+            "Shop.Open: the same",
+            Expect(0, "show", "Shop.Open"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
     public void NamesTheNextStepWithoutAProject()
     {
         Assert.Contains("diffodil init", Expect(2, "check"), StringComparison.Ordinal);

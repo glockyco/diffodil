@@ -115,7 +115,7 @@ internal static class Commands
         Option<string?> from = new("--from")
         {
             Description =
-                "The older build: a number, a folder or an Assembly-CSharp.dll. Default: the last build that was handled completely, or the one before the newest",
+                "The older build: a number, a folder with a build or the whole game, or an Assembly-CSharp.dll. 123=<path> names the build at a path. Default: the last build that was handled completely, or the one before the newest",
         };
         Option<string?> to = new("--to")
         {
@@ -180,6 +180,12 @@ internal static class Commands
         Description = "Every open problem in the data",
     };
 
+    private static readonly Option<bool> NewFields = new("--new-fields")
+    {
+        Description =
+            "New fields that the game's files fill, and which of your mods and citations use them. For an export of the game's data",
+    };
+
     private static readonly Option<bool> Empty = new("--empty")
     {
         Description =
@@ -197,6 +203,7 @@ internal static class Commands
             Linked,
             NotLinked,
             Problems,
+            NewFields,
             Empty,
             All,
             AsJson,
@@ -214,7 +221,8 @@ internal static class Commands
                         parsed.GetValue(Linked),
                         parsed.GetValue(NotLinked),
                         parsed.GetValue(Problems),
-                        parsed.GetValue(Empty)
+                        parsed.GetValue(Empty),
+                        parsed.GetValue(NewFields)
                     )
                 );
                 Print(
