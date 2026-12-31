@@ -218,7 +218,8 @@ internal class FilePatterns
         if (!Path.IsPathRooted(plain))
             return plain;
         string relative = Path.GetRelativePath(root, plain);
-        return relative.StartsWith("..", StringComparison.Ordinal)
+        // On Windows, a path on another drive stays absolute.
+        return relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative)
             ? throw new UserErrorException(
                 $"{ProjectFile.FileName}: \"{pattern}\" is outside the root folder {root}."
             )
