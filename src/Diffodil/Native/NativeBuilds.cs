@@ -183,10 +183,9 @@ internal static partial class NativeBuilds
         ILookup<string, Il2CppMethodDefinition> generated
     )
     {
-        HashSet<string> properties =
-        [
-            .. (type.Properties ?? []).Select(property => property.Name ?? ""),
-        ];
+        var properties = (type.Properties ?? [])
+            .Select(property => property.Name ?? "")
+            .ToHashSet(StringComparer.Ordinal);
         foreach (
             var method in (type.Methods ?? []).Where(method => !Owner().IsMatch(method.Name ?? ""))
         )

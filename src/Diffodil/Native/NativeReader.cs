@@ -264,14 +264,12 @@ internal sealed partial class NativeReader
         bool isShape = generics.Exists(item =>
             item.DeclaringType.DeclaringAssembly?.Name == NativeBuilds.GameImage
         );
-        HashSet<string> names = isShape
-            ? []
-            :
-            [
-                .. methods
-                    .Concat(generics.Select(item => item.BaseMethod))
-                    .Select(method => GeneratedNumber().Replace(MethodName(method), "__")),
-            ];
+        var names = isShape
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : methods
+                .Concat(generics.Select(item => item.BaseMethod))
+                .Select(method => GeneratedNumber().Replace(MethodName(method), "__"))
+                .ToHashSet(StringComparer.Ordinal);
         return _calls[address] = new NativeCall(names, Shape(address));
     }
 

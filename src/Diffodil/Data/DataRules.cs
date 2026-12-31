@@ -12,10 +12,10 @@ internal sealed class DataRules
     public List<IgnoredData> Ignore { get; set; } = [];
 
     /// <summary>The columns that name a record of a table, where the data doesn't say it.</summary>
-    public Dictionary<string, List<string>> Keys { get; set; } = [];
+    public Dictionary<string, List<string>> Keys { get; set; } = new(StringComparer.Ordinal);
 
     [TomlExtensionData]
-    public Dictionary<string, object?> Unknown { get; set; } = [];
+    public Dictionary<string, object?> Unknown { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>Fails for a rule that fits nothing, because it no longer does what its reason says.</summary>
     public void Check(DataBuild older, DataBuild newer)
@@ -77,5 +77,5 @@ internal sealed class IgnoredData
     public string Reason { get; set; } = "";
 
     [TomlExtensionData]
-    public Dictionary<string, object?> Unknown { get; set; } = [];
+    public Dictionary<string, object?> Unknown { get; set; } = new(StringComparer.Ordinal);
 }

@@ -24,7 +24,7 @@ internal sealed class ProjectFile
     public DataRules Data { get; set; } = new();
 
     [TomlExtensionData]
-    public Dictionary<string, object?> Unknown { get; set; } = [];
+    public Dictionary<string, object?> Unknown { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>The folder that holds the file. Results and the list of handled changes go there too.</summary>
     [TomlIgnore]
@@ -160,7 +160,7 @@ internal sealed class GameRules
     public List<string> References { get; set; } = [];
 
     [TomlExtensionData]
-    public Dictionary<string, object?> Unknown { get; set; } = [];
+    public Dictionary<string, object?> Unknown { get; set; } = new(StringComparer.Ordinal);
 }
 
 internal class FilePatterns
@@ -179,7 +179,7 @@ internal class FilePatterns
     private IReadOnlyList<string>? _found;
 
     [TomlExtensionData]
-    public Dictionary<string, object?> Unknown { get; set; } = [];
+    public Dictionary<string, object?> Unknown { get; set; } = new(StringComparer.Ordinal);
 
     /// <summary>The matching files, as paths from the root. A pattern without a match is an error, because it would hide links.</summary>
     public IReadOnlyList<string> Find(string root)
@@ -239,7 +239,7 @@ internal sealed class StructuredFiles : FilePatterns
     public string? Tag { get; set; }
 
     /// <summary>Only entries whose property is absent or contains the value count, such as variants = "main".</summary>
-    public Dictionary<string, string> Only { get; set; } = [];
+    public Dictionary<string, string> Only { get; set; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>The code that reads the file. It is generated, because a native binary can't use reflection.</summary>

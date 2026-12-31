@@ -17,6 +17,7 @@ internal sealed partial class DiffodilJson : JsonSerializerContext
             new JsonSerializerOptions(JsonSerializerDefaults.Web)
             {
                 WriteIndented = true,
+                NewLine = "\n",
                 DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
                 Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
             }
