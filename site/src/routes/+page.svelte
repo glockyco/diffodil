@@ -53,7 +53,8 @@
   <Record name="bulbs/king_alfred" path="wiki/King Alfred.md" line="The table in the wiki shows the old price." />
   <p>
     The page <span class="yours">docs/stall.md</span> also names a method that changed. The agent left
-    it as it was, because the text is still correct.
+    it as it was, because the text is still correct. GPT-6.3 Astra and Claude Sonnet 5.6 fixed the same seven files
+    in our tests.
   </p>
   <p class="more">
     <a href="/sample">See all {sample.changes.length} changes</a>

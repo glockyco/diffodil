@@ -64,6 +64,7 @@
     font-size: 0.82rem;
   }
   article :global(.scroll) {
+    margin-block: 1rem;
     overflow-x: auto;
     background: var(--sheet);
     border: 1px solid var(--line);

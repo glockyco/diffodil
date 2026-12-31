@@ -1,2 +1,8 @@
 [files]
-extend-exclude = ["**/*.lock", "**/bin/", "**/obj/", "commitlint.config.js"]
+extend-exclude = [
+  "site/src/lib/sample.json",
+  "**/*.lock",
+  "**/bin/",
+  "**/obj/",
+  "commitlint.config.js",
+]
