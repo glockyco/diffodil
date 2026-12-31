@@ -285,7 +285,12 @@ internal static partial class Initializer
     /// <summary>The path of the exports, when a file or folder in it is named after a build.</summary>
     private static string? ExportPattern(string[] files, IReadOnlyList<string> builds) =>
         files
-            .Where(file => Databases.Contains(Extension(file), StringComparer.Ordinal))
+            .Select(file =>
+                Databases.Contains(Extension(file), StringComparer.Ordinal) ? file
+                // An export of JSON files is a folder.
+                : Extension(file) == ".json" ? Path.GetDirectoryName(file)!.Replace('\\', '/')
+                : ""
+            )
             .SelectMany(file =>
                 BuildNumber()
                     .Matches(file)

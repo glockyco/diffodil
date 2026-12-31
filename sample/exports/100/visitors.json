@@ -1,0 +1,12 @@
+[
+  { "id": "visitor_01", "name": "Odalys", "patience": 30, "favourite": "king_alfred" },
+  { "id": "visitor_02", "name": "Bram", "patience": 35, "favourite": "giant_snowdrop" },
+  { "id": "visitor_03", "name": "Nessa", "patience": 40, "favourite": "saffron_crocus" },
+  { "id": "visitor_04", "name": "Corwin", "patience": 45, "favourite": "summer_snowflake" },
+  { "id": "visitor_05", "name": "Merle", "patience": 30, "favourite": "pheasant_eye" },
+  { "id": "visitor_06", "name": "Fenwick", "patience": 35, "favourite": "grape_hyacinth" },
+  { "id": "visitor_07", "name": "Ansel", "patience": 40, "favourite": "lily_tulip" },
+  { "id": "visitor_08", "name": "Petra", "patience": 45, "favourite": "ice_follies" },
+  { "id": "visitor_09", "name": "Wim", "patience": 30, "favourite": "winter_aconite" },
+  { "id": "visitor_10", "name": "Isolde", "patience": 35, "favourite": "tommy_crocus" }
+]

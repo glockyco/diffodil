@@ -1,0 +1,195 @@
+[
+  {
+    "id": "king_alfred",
+    "name": "King Alfred",
+    "price": 1450,
+    "days": 4,
+    "season": "Autumn",
+    "shade": true
+  },
+  {
+    "id": "ice_follies",
+    "name": "Ice Follies",
+    "price": 340,
+    "days": 5,
+    "season": "Winter",
+    "shade": false
+  },
+  { "id": "thalia", "name": "Thalia", "price": 420, "days": 6, "season": "Spring", "shade": false },
+  {
+    "id": "golden_ducat",
+    "name": "Golden Ducat",
+    "price": 980,
+    "days": 7,
+    "season": "Autumn",
+    "shade": false
+  },
+  {
+    "id": "pheasant_eye",
+    "name": "Pheasant Eye",
+    "price": 610,
+    "days": 8,
+    "season": "Winter",
+    "shade": true
+  },
+  {
+    "id": "tete_a_tete",
+    "name": "Tete-a-Tete",
+    "price": 150,
+    "days": 4,
+    "season": "Spring",
+    "shade": false
+  },
+  {
+    "id": "snowdrop_double",
+    "name": "Twin Snowdrop",
+    "price": 520,
+    "days": 5,
+    "season": "Autumn",
+    "shade": false
+  },
+  {
+    "id": "giant_snowdrop",
+    "name": "Giant Snowdrop",
+    "price": 260,
+    "days": 6,
+    "season": "Thaw",
+    "shade": false
+  },
+  {
+    "id": "winter_aconite",
+    "name": "Winter Aconite",
+    "price": 90,
+    "days": 7,
+    "season": "Thaw",
+    "shade": true
+  },
+  {
+    "id": "blue_squill",
+    "name": "Blue Squill",
+    "price": 110,
+    "days": 8,
+    "season": "Autumn",
+    "shade": false
+  },
+  {
+    "id": "striped_squill",
+    "name": "Striped Squill",
+    "price": 130,
+    "days": 4,
+    "season": "Winter",
+    "shade": false
+  },
+  {
+    "id": "grape_hyacinth",
+    "name": "Grape Hyacinth",
+    "price": 80,
+    "days": 5,
+    "season": "Spring",
+    "shade": false
+  },
+  {
+    "id": "pink_hyacinth",
+    "name": "Pink Hyacinth",
+    "price": 300,
+    "days": 6,
+    "season": "Autumn",
+    "shade": true
+  },
+  {
+    "id": "white_hyacinth",
+    "name": "White Hyacinth",
+    "price": 310,
+    "days": 7,
+    "season": "Winter",
+    "shade": false
+  },
+  {
+    "id": "saffron_crocus",
+    "name": "Saffron Crocus",
+    "price": 1500,
+    "days": 8,
+    "season": "Spring",
+    "shade": false
+  },
+  {
+    "id": "tommy_crocus",
+    "name": "Tommy Crocus",
+    "price": 60,
+    "days": 4,
+    "season": "Autumn",
+    "shade": false
+  },
+  {
+    "id": "dutch_crocus",
+    "name": "Dutch Crocus",
+    "price": 75,
+    "days": 5,
+    "season": "Winter",
+    "shade": true
+  },
+  {
+    "id": "parrot_tulip",
+    "name": "Parrot Tulip",
+    "price": 890,
+    "days": 6,
+    "season": "Spring",
+    "shade": false
+  },
+  {
+    "id": "lily_tulip",
+    "name": "Lily Tulip",
+    "price": 640,
+    "days": 7,
+    "season": "Autumn",
+    "shade": false
+  },
+  {
+    "id": "wild_tulip",
+    "name": "Wild Tulip",
+    "price": 210,
+    "days": 8,
+    "season": "Winter",
+    "shade": false
+  },
+  {
+    "id": "black_tulip",
+    "name": "Black Tulip",
+    "price": 4800,
+    "days": 4,
+    "season": "Spring",
+    "shade": true
+  },
+  {
+    "id": "summer_snowflake",
+    "name": "Summer Snowflake",
+    "price": 380,
+    "days": 5,
+    "season": "Autumn",
+    "shade": false
+  },
+  {
+    "id": "checkered_fritillary",
+    "name": "Checkered Fritillary",
+    "price": 450,
+    "days": 6,
+    "season": "Winter",
+    "shade": false
+  },
+  {
+    "id": "crown_imperial",
+    "name": "Crown Imperial",
+    "price": 2600,
+    "days": 7,
+    "season": "Spring",
+    "shade": false
+  },
+  {
+    "id": "glory_of_the_snow",
+    "name": "Glory-of-the-Snow",
+    "price": 170,
+    "days": 5,
+    "season": "Thaw",
+    "shade": false
+  }
+]

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <CSharpier_Bypass>true</CSharpier_Bypass>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <RunAnalyzers>false</RunAnalyzers>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <DebugType>none</DebugType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference
+      Include="Assembly-CSharp"
+      HintPath="$(GameManaged)/Assembly-CSharp.dll"
+      Private="false"
+    />
+    <PackageReference Include="HarmonyX" />
+  </ItemGroup>
+</Project>

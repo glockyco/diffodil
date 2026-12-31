@@ -22,6 +22,10 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
   </ItemGroup>
 
+  <ItemGroup Label="Sample">
+    <PackageVersion Include="HarmonyX" Version="2.16.1" />
+  </ItemGroup>
+
   <ItemGroup Label="Analyzers (applied via Directory.Build.props)">
     <PackageVersion Include="Meziantou.Analyzer" Version="3.0.362" />
     <PackageVersion Include="CSharpier.MsBuild" Version="1.4.3" />

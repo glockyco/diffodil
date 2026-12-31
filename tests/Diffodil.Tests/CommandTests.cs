@@ -152,6 +152,15 @@ public sealed class CommandTests : IDisposable
     }
 
     [Fact]
+    public void FindsAnExportOfJsonFiles()
+    {
+        File.Delete(_folder.At("project/exports/100.sqlite"));
+        _folder.Write("project/data/100/items.json", "[]");
+        _folder.Write("project/data/100/shops.json", "[]");
+        Assert.Contains("Data: data/{build}.", Init(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ListsTheGamesWhenItCannotTellWhichOneIsMeant()
     {
         _folder.Write(
