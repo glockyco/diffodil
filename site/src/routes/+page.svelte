@@ -131,6 +131,7 @@
   </div>
   <p>
     It also compares data that you extract from the game, as SQLite files or folders of JSON files.
+    For Mono games it lists new fields in the code that an export may have to read.
     A change on a game's server is in no file, so no tool can see it there.
     <a href="/guide#limits">All limits</a>
   </p>
