@@ -20,11 +20,11 @@ expect() { # <text> <command>...
 "$sample/build.sh" "$folder" 100
 cd "$folder/project"
 expect "Data: exports/{build}." "$binary" init --store ../builds
-expect "No problem: PriceBoard.dll, SalesLog.dll." "$binary" check
+expect "No problems: PriceBoard.dll, SalesLog.dll." "$binary" check
 "$sample/build.sh" "$folder" 200
 expect "15 open changes, 8 linked" "$binary" check
-expect "SalesLog.dll no longer matches the game" "$binary" check
+expect "SalesLog.dll: 1 problem" "$binary" check
 expect '+		Labels.Add(bulb.Price.ToString("N0"));' "$binary" show Stall.Refresh
 expect "price: 4800" "$binary" show "Black Tulip"
-expect "Every change up to build 200 is handled" "$binary" "done" --rest --note "Smoke test"
+expect "All changes up to build 200 are done" "$binary" "done" --rest --note "Smoke test"
 echo "The binary handles the sample."

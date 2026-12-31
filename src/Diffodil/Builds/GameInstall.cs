@@ -13,7 +13,7 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
         string[] dataFolders = Directory.GetDirectories(gameDirectory, "*_Data");
         if (dataFolders is not [string data])
             throw new UserErrorException(
-                $"{gameDirectory} has {dataFolders.Length} folders that end in _Data instead of 1."
+                $"Expected one folder ending in _Data in {gameDirectory}, but found {dataFolders.Length}."
             );
 
         string native = Path.Combine(gameDirectory, BuildFolder.NativeBinary);
@@ -44,9 +44,7 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
         }
         else
         {
-            throw new UserErrorException(
-                $"{gameDirectory} holds neither a Mono nor an IL2CPP Unity game."
-            );
+            throw new UserErrorException($"There is no Unity game in {gameDirectory}.");
         }
 
         return new GameInstall(files, ReadUnityVersion(Path.Combine(data, "globalgamemanagers")));

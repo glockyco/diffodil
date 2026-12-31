@@ -102,7 +102,7 @@ internal static class Viewer
         return string.Join(
             '\n',
             [
-                $"=== {mod.Mod}: {mod.References} references and {mod.Hooks} hooks checked in build {result.New}",
+                $"=== {mod.Mod}: checked in build {result.New} (references: {mod.References}, patches: {mod.Hooks})",
                 .. mod.Problems.Select(item => $"problem: {item}"),
                 .. mod.Known.Select(item => $"problem before the update too: {item}"),
                 .. mod.CannotCheck.Select(item => $"can't be checked: {item}"),

@@ -1,88 +1,88 @@
 # Diffodil
 
-Diffodil is a command-line tool for coding agents that maintain mods, wikis or databases of Unity
-games. After an update of the game, it lists what changed in the code and in the data that you
-export from the game, and which of your files depend on it. It also finds patches and calls in your
-mods that no longer match the game.
+Diffodil is a command-line tool for people who make mods, wikis or databases for Unity games. After
+an update, you or your coding agent can use it to find out what changed in the game's code and data,
+and which of your files may be out of date.
 
-It reads the game's files. It doesn't change them or start the game.
+Diffodil only reads the game's files. It doesn't change them or start the game.
 
 ## Install
 
-Open your project in your coding agent and paste this:
+Paste this into your coding agent:
 
 > Read https://diffodil.glockyco.com/get-started.md and set up Diffodil in this repository.
 
-You can also install it yourself. On macOS (Apple silicon) and Linux (x64):
+If you'd rather do it yourself, run this on macOS (Apple silicon) or Linux (x64):
 
 ```bash
 curl -fsSL https://diffodil.glockyco.com/install.sh | sh
 ```
 
-On Windows (x64), in PowerShell:
+On Windows (x64), use PowerShell:
 
 ```powershell
 irm https://diffodil.glockyco.com/install.ps1 | iex
 ```
 
-On other systems, with the .NET 10 SDK: `dotnet tool install --global Diffodil`
+On other systems you need the .NET 10 SDK: `dotnet tool install --global Diffodil`
 
-## Use it
+## Usage
 
-The game has to be installed through Steam, and your mods have to be built, because Diffodil reads
-their DLLs. Run this once in your project's folder, before the next update of the game:
+You need a game that is installed through Steam. If you have mods, build them first. Then run this
+in your project's folder:
 
 ```bash
 diffodil init
 ```
 
-It writes the settings file `diffodil.toml`, saves a copy of the game's code and prints a line for
-your `AGENTS.md`. Steam deletes the old files with each update, so Diffodil needs this copy to
-compare the update with.
+Do this before the next update. Steam replaces the old files, and without a copy there is nothing to
+compare with. Add the line it prints to your `AGENTS.md`, so that your agent uses Diffodil after an
+update.
 
-After an update, tell your agent:
+After the update, tell your agent:
 
 > The game was updated. Run `diffodil check` and fix what it affects.
 
-The agent gets a list like this:
+The agent then sees something like this:
 
 ```text
-Marsh, build 100 to 200: 3 open changes, 2 linked to your files, 0 handled.
+Marsh, build 100 to 200: 3 open changes, 2 linked to your files, 0 done.
 
 Mods in build 200:
-  PriceTag.dll no longer matches the game, 1 problem:
-    hook PricePatch.Postfix: Shop.Price has no parameter named coins
+  PriceTag.dll: 1 problem
+    patch PricePatch.Postfix: no parameter named coins in Shop.Price
 
 Linked to your files (2):
   Shop.Price +2 -2
-    PriceTag.dll patches it in PricePatch.Postfix
-    docs/shop.md names it in line 1
+    patched in PriceTag.dll (PricePatch.Postfix)
+    mentioned in docs/shop.md:1
   items/cap (Moss Cap) changed: price: 3, now 4
-    docs/shop.md names it in line 2
+    mentioned in docs/shop.md:2
 
-Not linked (1). Read these too. A text or a mod can depend on them without naming them:
+Not linked (1). Read these too, since your files can still be affected:
   Shop: Stock +1 -1
 ```
 
-The agent reads the code of a change with `diffodil show` and records with `diffodil done` what it
-did. You can read its notes in `diffodil.done.json`.
+When the agent is done, you can read its notes about each change in `diffodil.done.json`.
 
-`diffodil guide` explains all commands, the settings in `diffodil.toml` and the limits.
-[`skills/diffodil`](skills/diffodil/SKILL.md) is a skill for agents that support skills.
+Run `diffodil guide` for all commands and settings. If your agent supports skills, you can also use
+the one in [`skills/diffodil`](skills/diffodil/SKILL.md).
 
-Do not publish the folder `.diffodil`. It contains code and data of the game. Git ignores it.
+Don't publish the `.diffodil` folder, because there is code from the game in it. It is ignored by
+Git.
 
 ## Supported games
 
-If there is a `GameAssembly.dll` in the game's folder, the game uses IL2CPP. Otherwise it uses Mono.
+Mono games work best, because you get a C# diff of every change. For IL2CPP games, there is only a
+list of methods that may have changed, and about half of them were false alarms in tests with one
+game. If there is a `GameAssembly.dll` in the game's folder, it's IL2CPP.
 
-| Game   | Changes in the code                                                             | Your mods                                                           |
-| ------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Mono   | Every change, with a C# diff                                                    | Checked                                                             |
-| IL2CPP | Methods that may have changed, without a diff. Works up to metadata version 106 | Checked, once you have started the updated game with its mod loader |
+You can check your mods either way. For an IL2CPP game, start the updated game once with MelonLoader
+or BepInEx first.
 
-Exported data can be a SQLite file or a folder of JSON files. Comparing a large game takes up to
-half a minute and 0.7 GB of memory.
+The code of IL2CPP games with metadata version 107 or newer can't be compared yet.
+
+Comparing a large game takes up to half a minute and 0.7 GB of memory.
 
 ## Development
 
@@ -93,8 +93,9 @@ lefthook install
 dotnet test Diffodil.slnx
 ```
 
-The website is in `site/`. Run `bun install` and `bun run dev` there. Its guide page prints
+The website is in `site/`. Run `bun install` and `bun run dev` there. To change the guide page, edit
 `src/Diffodil/guide.md`.
 
-The tests compile small classes, so the repository holds no game files. Add a case to
-`ControlledEditTests` or `DataComparisonTests` before you change what counts as a change.
+There are no game files in the repository. The tests compare small classes written for them. Add a
+case to `ControlledEditTests` or `DataComparisonTests` before you change how Diffodil detects
+changes.

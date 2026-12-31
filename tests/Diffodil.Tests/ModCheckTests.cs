@@ -79,7 +79,7 @@ public sealed class ModCheckTests : IDisposable
             """;
         var result = Check(mod);
         Assert.Equal(3, result.Hooks);
-        Assert.Equal(["hook Shared.Three: Npc.Gone has 0 matches instead of 1"], result.Problems);
+        Assert.Equal(["patch Shared.Three: Npc.Gone has 0 matches instead of 1"], result.Problems);
     }
 
     [Fact]
@@ -95,8 +95,8 @@ public sealed class ModCheckTests : IDisposable
         );
         Assert.Equal(
             [
-                "hook Unclear.Postfix: Npc.Hit has 2 matches instead of 1",
-                "hook Wrong.Postfix: Npc.Hit(System.String) has 0 matches instead of 1",
+                "patch Unclear.Postfix: Npc.Hit has 2 matches instead of 1",
+                "patch Wrong.Postfix: Npc.Hit(System.String) has 0 matches instead of 1",
             ],
             result.Problems
         );
@@ -116,7 +116,10 @@ public sealed class ModCheckTests : IDisposable
             }
             """
         );
-        Assert.Equal(["hook Parts.Set: Npc.set_Level has 0 matches instead of 1"], result.Problems);
+        Assert.Equal(
+            ["patch Parts.Set: Npc.set_Level has 0 matches instead of 1"],
+            result.Problems
+        );
     }
 
     [Fact]
@@ -135,9 +138,9 @@ public sealed class ModCheckTests : IDisposable
         );
         Assert.Equal(
             [
-                "hook Patch: Boss has no field named gone",
-                "hook Patch: Boss.Enrage has no parameter named mood",
-                "hook Wrong.Prefix: takes who as System.Int32, but Npc.Greet passes System.String",
+                "patch Patch: no field named gone in Boss",
+                "patch Patch: no parameter named mood in Boss.Enrage",
+                "patch Wrong.Prefix: who is System.Int32 in the patch, but System.String in Npc.Greet",
             ],
             result.Problems
         );
@@ -161,7 +164,7 @@ public sealed class ModCheckTests : IDisposable
         Assert.Equal(2, result.CannotCheck.Count);
         Assert.Contains(result.CannotCheck, item =>
             item.StartsWith(
-                "hook Hidden.Postfix: Npc.Start is private or missing",
+                "patch Hidden.Postfix: Npc.Start is private or missing",
                 StringComparison.Ordinal
             )
         );
@@ -196,7 +199,7 @@ public sealed class ModCheckTests : IDisposable
         Assert.Equal(
             [
                 "Look.Read: Traverse.Field looks up \"secret\" of a type that only runs show",
-                "hook Computed.Postfix: finds its target in code",
+                "patch Computed.Postfix: finds its target in code",
             ],
             result.CannotCheck
         );

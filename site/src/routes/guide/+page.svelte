@@ -13,7 +13,7 @@
 
 <Seo
   title="Guide | Diffodil"
-  description="How to work through a game update with Diffodil, every command, every key of diffodil.toml and what the tool can't see."
+  description="How to work through a game update with Diffodil, with all commands, settings and limits."
   path="/guide"
 />
 

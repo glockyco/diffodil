@@ -68,7 +68,7 @@ internal static partial class Initializer
         var texts = TextPatterns(folder, files, Catalog(store, project));
         found.Add(
             texts.Count > 0
-                ? $"Texts: {Listed(texts.Select(text => $"{text.Pattern} ({text.Files} files, {text.Mentions} mention the game's code)"))}."
+                ? $"Texts: {Listed(texts.Select(text => $"{text.Pattern} (files: {text.Files}, with names from the game's code: {text.Mentions})"))}."
                 : "Texts: none found. Add your docs, wiki or website files under [text]."
         );
         string? export = options.Export ?? ExportPattern(files, store.Builds);
@@ -80,14 +80,14 @@ internal static partial class Initializer
 
         File.WriteAllText(path, Write(game, options.Store, modPatterns, texts, export));
         return $"""
-            Wrote {path}. Check that each pattern finds what you mean:
+            Wrote {path}. Check that these are the right files:
 
               {string.Join("\n  ", found)}
 
             Next:
               diffodil check
-              Add this line to AGENTS.md, so that the next session knows the tool:
-              - After an update of {game.Manifest.Name}, or to check that built mods still fit it, run `diffodil check`. `diffodil guide` explains the rest.
+              Add this line to AGENTS.md, so that your agent uses Diffodil after the next update:
+              - After an update of {game.Manifest.Name}, or to check built mods, run `diffodil check`. Read `diffodil guide` for the rest.
             """;
     }
 
@@ -113,7 +113,7 @@ internal static partial class Initializer
         try
         {
             var kept = Checker.Keep(project, game);
-            return $"Build: {kept.BuildId} is saved in {kept.Folder}. The next update will be compared with it.";
+            return $"Build: {kept.BuildId} is saved in {kept.Folder}. You can compare the next update with it.";
         }
         catch (UserErrorException error)
         {

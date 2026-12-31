@@ -66,25 +66,25 @@ public sealed class DataComparisonTests : IDisposable
     }
 
     [Theory]
-    [InlineData("DROP TABLE portals;", "The table portals is gone. It had 40 rows.")]
-    [InlineData("DELETE FROM portals;", "portals is empty. It had 40 rows.")]
+    [InlineData("DROP TABLE portals;", "The table portals is gone (40 rows before).")]
+    [InlineData("DELETE FROM portals;", "portals is empty now (40 rows before).")]
     [InlineData(
         "ALTER TABLE portals DROP COLUMN is_template;",
-        "portals lost the column is_template (a value in 20 of 40 rows)."
+        "Column missing from portals: is_template (a value in 20 of 40 rows)"
     )]
     [InlineData(
         "UPDATE portals SET is_template = 0;",
-        "portals.is_template holds 0 in all 40 rows. Before it held 2 different values."
+        "portals.is_template is 0 in all 40 rows now. There were 2 different values before."
     )]
     [InlineData(
         "UPDATE items SET tooltip = NULL;",
-        "items.tooltip holds nothing in all 40 rows. Before it held 40 different values."
+        "items.tooltip is empty in all 40 rows now. There were 40 different values before."
     )]
     [InlineData(
         "UPDATE items SET tooltip = '' WHERE icon > 1010;",
-        "items.tooltip lost most of its values. 10 of 40 rows have one, before 40 of 40."
+        "items.tooltip is empty in most rows now. 10 of 40 rows have a value, down from 40 of 40."
     )]
-    [InlineData("DELETE FROM drops WHERE rowid <= 10;", "drops lost 10 of 49 rows.")]
+    [InlineData("DELETE FROM drops WHERE rowid <= 10;", "10 of 49 rows are gone from drops.")]
     [InlineData(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 40) INSERT INTO portals SELECT i, 'New ' || i, i % 2 FROM n;",
         "portals grew from 40 to 80 rows."
@@ -373,8 +373,8 @@ public sealed class DataComparisonTests : IDisposable
         Compare("1", "2");
         Assert.Equal(
             [
-                "The table pets is gone. It had 1 row.",
-                "monsters lost the column is_boss (a value in 1 of 2 rows).",
+                "The table pets is gone (1 row before).",
+                "Column missing from monsters: is_boss (a value in 1 of 2 rows)",
             ],
             Problems()
         );

@@ -10,23 +10,25 @@
 </script>
 
 <Seo
-  title="Diffodil: find out what a game update broke in your mods and wiki"
-  description="A command-line tool for coding agents. After an update of a Unity game, it lists what changed and which of your mods, docs and wiki pages that affects."
+  title="Diffodil: fix your mods and wiki after a game update"
+  description="A command-line tool for people who make mods, wikis or databases for Unity games. After an update, you can see what changed and which of your files need another look."
   path="/"
 />
 
 <div class="hero wrap">
   <div class="words">
-    <h1>Find out what a game update broke in your mods and wiki</h1>
+    <h1>Fix your mods and wiki after a game update</h1>
     <p class="lead">
-      Diffodil is a command-line tool for coding agents. After an update of a Unity game, it compares the new version with the old one and lists what changed and which of your mods, docs and wiki pages depend on it. Your agent can then fix what is out of date.
+      Diffodil is a command-line tool for people who make mods, wikis or databases for Unity games.
+      After an update, your coding agent can use it to find out what changed in the game and which of
+      your files need another look.
     </p>
     <div class="setup">
-      <p><strong>To set it up, open your project in your coding agent and paste this:</strong></p>
+      <p><strong>To get started, paste this into your coding agent:</strong></p>
       <Copy text={setup} label="the prompt" />
       <p class="quiet">
-        Do this before the next update. Steam deletes the old version of the game, and Diffodil needs a
-        copy of it to compare with. You can also <a href="#install">install it yourself</a>.
+        Do this before the next update, because you need a copy of the old version to compare with. You
+        can also <a href="#install">install it yourself</a>.
       </p>
     </div>
   </div>
@@ -34,32 +36,26 @@
 </div>
 
 <section class="wrap demo">
-  <h2>Example: an update of Bulb &amp; Barrow</h2>
+  <h2>Example</h2>
   <p class="lead">
-    Bulb &amp; Barrow is a small game invented for this example. Its project has two mods, docs and a
-    wiki. After an update of the game, {sample.session.model} got this prompt: "{sample.session.prompt.replaceAll("`", "")}"
-    It fixed all seven outdated files in {sample.session.seconds} seconds. These are three of them.
+    Bulb &amp; Barrow is a made-up game about selling flower bulbs, with two mods, a few docs and a wiki.
+    After an update of the game, {sample.session.model} got this prompt:
   </p>
-  <Record
-    name="Stall.Sell"
-    path="mods/SalesLog/SalesLog.cs"
-    line="The mod's patch asks for the parameter `count`, which is now called `amount`."
-  />
-  <Record
-    name="Garden.Water"
-    path="docs/watering.md"
-    line="The page says that watering three times a day helps. Now only the first time counts."
-  />
-  <Record name="bulbs/king_alfred" path="wiki/King Alfred.md" line="The table in the wiki shows the old price." />
+  <blockquote class="sheet">{sample.session.prompt.replaceAll("`", "")}</blockquote>
   <p>
-    The page <span class="yours">docs/stall.md</span> also names a method that changed. The agent left
-    it as it was, because the text is still correct. GPT-6.3 Astra and Claude Sonnet 5.6 fixed the same seven files
-    in our tests.
+    It fixed all seven outdated files in {sample.session.seconds} seconds. Three of them are below. There is also a list of <a href="/sample">all {sample.changes.length} changes in the game</a> and a recording of <a href="/session">the whole session</a>.
   </p>
-  <p class="more">
-    <a href="/sample">See all {sample.changes.length} changes</a>
-    <a href="/session">Read the agent's session</a>
-  </p>
+  <Record name="Stall.Sell" path="mods/SalesLog/SalesLog.cs" title="A broken patch in a mod">
+    The parameter <code>count</code> was renamed to <code>amount</code>, and Harmony patches only work
+    with the right name.
+  </Record>
+  <Record name="Garden.Water" path="docs/watering.md" title="Outdated advice in the docs">
+    Players used to water their bulbs three times a day. Since the update, a bulb only grows from the first watering each day.
+  </Record>
+  <Record name="bulbs/king_alfred" path="wiki/King Alfred.md" title="An old price in the wiki">
+    King Alfred bulbs now sell for 1450 instead of 1200.
+  </Record>
+  <p>GPT-6.3 Astra and Claude Sonnet 5.6 fixed the same seven files.</p>
 </section>
 
 <section class="wrap how">
@@ -68,29 +64,22 @@
     <li>
       <h3>Before an update</h3>
       <p>
-        Run <code>diffodil init</code> once, or let your agent do it. It writes the settings
-        file <code>diffodil.toml</code> and saves a copy of the game's code.
+        Set up Diffodil in your project with the prompt above, or run <code>diffodil init</code>
+        yourself. You only have to do this once.
       </p>
     </li>
     <li>
       <h3>After an update</h3>
       <p>
-        Tell your agent that the game was updated, and to run <code>diffodil check</code> and fix what
-        it affects.
+        Ask your agent to run <code>diffodil check</code> and fix what's out of date. If you export data
+        from the game, make a new export first.
       </p>
     </li>
     <li>
-      <h3>While the agent works</h3>
+      <h3>When the agent is done</h3>
       <p>
-        It gets a list with broken mods first, then changes that are linked to your files, then all others.
-        For each change it can read the old and new code.
-      </p>
-    </li>
-    <li>
-      <h3>When it is done</h3>
-      <p>
-        Read <code>diffodil.done.json</code>. It says for each change what the agent did, or why
-        nothing had to be done.
+        Open <code>diffodil.done.json</code> to read what it did about each change, and why it left some
+        files alone.
       </p>
     </li>
   </ol>
@@ -99,40 +88,19 @@
 <section class="wrap limits">
   <h2>Supported games</h2>
   <p>
-    Diffodil works with Unity games that you installed through Steam. Developers build Unity games in one of two ways, Mono or IL2CPP, and Diffodil can show more for Mono. If the game's folder contains <code>GameAssembly.dll</code>, the game uses IL2CPP. Otherwise it uses Mono.
+    Diffodil works with Unity games that you installed through Steam. Mono games work best. If there is a <code>GameAssembly.dll</code> in the game's folder, it's an IL2CPP game.
   </p>
-  <div class="scroll sheet">
-    <table>
-      <thead>
-        <tr><th scope="col">Game</th><th scope="col">Changes in the code</th><th scope="col">Your mods</th></tr>
-      </thead>
-      <tbody>
-        <tr>
-          <th scope="row">Mono</th>
-          <td data-label="Changes in the code">Every change, with the old and new C#</td>
-          <td data-label="Your mods">Finds patches and calls that no longer match the game</td>
-        </tr>
-        <tr>
-          <th scope="row">IL2CPP</th>
-          <td data-label="Changes in the code">
-            A list of methods that may have changed, without C#. In tests with one game, about half of
-            the listed methods had changed. If the game's metadata version is above 106, only your mods can
-            be checked.
-          </td>
-          <td data-label="Your mods">
-            Finds the same, once you have started the updated game with its mod loader, such as MelonLoader
-            or BepInEx
-          </td>
-        </tr>
-      </tbody>
-    </table>
-  </div>
+  <h3>Mono</h3>
+  <p>You see a C# diff of every change, and which patches and calls in your mods are broken.</p>
+  <h3>IL2CPP</h3>
   <p>
-    If your project exports data from the game into SQLite or JSON files, Diffodil compares that data
-    too. For Mono games, it also lists new fields that your export may be missing. It can't see
-    changes that the developers make only on their servers.
-    <a href="/guide#limits">Read about all limits</a>
+    There is only a list of methods that may have changed, without C#. Expect false alarms. In tests with one game, about half of the methods hadn't really changed. Games with metadata version 107 or newer can't be compared at all yet. To check your mods, start the updated game once with MelonLoader or BepInEx first.
   </p>
+  <h3>Data</h3>
+  <p>
+    If you export the game's data to SQLite or JSON files, you can compare those too.
+  </p>
+  <p><a href="/guide#limits">All limits</a></p>
 </section>
 
 <section class="wrap install" id="install">
@@ -152,7 +120,7 @@
     </div>
   </div>
   <p>
-    The scripts install Diffodil for your user account only and need no administrator rights. After that, build your mods and run <code>diffodil init</code> in your project's folder. Diffodil creates a folder named <code>.diffodil</code> there. Don't publish it, because it contains code of the game.
+    You don't need administrator rights. After the installation, run <code>diffodil init</code> in your project's folder. If you have mods, build them first. Don't publish the new <code>.diffodil</code> folder, because there is code from the game in it.
   </p>
 </section>
 
@@ -194,12 +162,6 @@
   .demo > p:not(.lead) {
     max-width: 48rem;
   }
-  .more {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.75rem;
-    font-weight: 600;
-  }
   .how {
     margin-top: clamp(3rem, 7vw, 5.5rem);
   }
@@ -223,27 +185,17 @@
   li p {
     margin-top: 0.4rem;
   }
-  .scroll {
-    overflow-x: auto;
+  blockquote {
+    margin: 0;
+    padding: 0.9rem 1.1rem;
+    max-width: 48rem;
+    font: 1.15rem/1.5 var(--serif);
   }
-  table {
-    border-collapse: collapse;
-    width: 100%;
+  .limits {
+    gap: 0.6rem;
   }
-  th,
-  td {
-    text-align: left;
-    vertical-align: top;
-    padding: 0.8rem 1rem;
-  }
-  thead th {
-    font-family: var(--serif);
-  }
-  tbody tr {
-    border-top: 1px solid var(--line);
-  }
-  tbody th {
-    white-space: nowrap;
+  .limits h3 {
+    margin-top: 0.8rem;
   }
   .limits > p,
   .install > p {
@@ -265,26 +217,6 @@
     .flower {
       width: min(14rem, 65%);
       margin-inline: auto;
-    }
-  }
-  /* On a phone, each kind of game becomes a block of its own. */
-  @media (max-width: 40rem) {
-    thead {
-      position: absolute;
-      clip-path: inset(50%);
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-    }
-    tr,
-    tbody th,
-    td {
-      display: block;
-    }
-    td::before {
-      content: attr(data-label);
-      display: block;
-      font-weight: 600;
     }
   }
 </style>

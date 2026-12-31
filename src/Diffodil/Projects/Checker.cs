@@ -64,11 +64,11 @@ internal sealed class Checker
             && older.Assemblies.SequenceEqual(newer.Assemblies, StringComparer.Ordinal);
         if (older is null)
             _notChecked.Add(
-                $"Code and data, because {store.Folder} has no build before {newer.Label}. Build {newer.Label} is saved now, and the next update will be compared with it."
+                $"Code and data, because there is no build before {newer.Label} in {store.Folder}. Build {newer.Label} is saved now, so you can compare the next update with it."
             );
         else if (isHandled)
             _notes.Add(
-                $"Every change up to build {newer.Label} is handled. Compare older builds with --from."
+                $"All changes up to build {newer.Label} are done. Use --from to compare older builds."
             );
         else
         {
@@ -124,8 +124,8 @@ internal sealed class Checker
         {
             _notes.Add(
                 _project.Game.App == 0
-                    ? $"{ProjectFile.FileName} names no game under [game] app, so only builds that are already kept are compared."
-                    : $"Steam game {_project.Game.App} is not installed here, so only builds that are already kept are compared."
+                    ? $"{ProjectFile.FileName} has no game number under [game] app, so only saved builds can be compared."
+                    : $"Steam game {_project.Game.App} is not installed here, so only saved builds can be compared."
             );
             return;
         }
@@ -134,7 +134,7 @@ internal sealed class Checker
         {
             var kept = Keep(_project, _installed);
             if (kept.Added)
-                _notes.Add($"Kept build {kept.BuildId} in {kept.Folder}.");
+                _notes.Add($"Saved build {kept.BuildId} in {kept.Folder}.");
         }
         catch (UserErrorException error)
         {
@@ -189,7 +189,7 @@ internal sealed class Checker
         foreach (var (build, path) in new[] { (older, before), (newer, after) })
             if (!File.Exists(path) && !Directory.Exists(path))
                 throw new UserErrorException(
-                    $"build {build} has no export at {path}. Export its data there, then run `diffodil check` again."
+                    $"there is no export of build {build} at {path}. Export its data there, then run `diffodil check` again."
                 );
         var found = DataComparer.Compare(
             DataBuild.Read(before),
@@ -285,7 +285,7 @@ internal sealed class Checker
         ];
         if (made.Length == 0)
             throw new UserErrorException(
-                "the mod loader has not made its assemblies yet. Start the game with it once."
+                "the assemblies from the mod loader are missing. Start the game once with the mod loader."
             );
         return new ReferenceFolder([.. made, .. folders]);
     }

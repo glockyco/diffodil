@@ -7,18 +7,17 @@
 </script>
 
 <Seo
-  title="The agent's session | Diffodil"
-  description="The prompt, every command and the answer of a coding agent that used Diffodil after an update of an invented game."
+  title="The whole session | Diffodil"
+  description="The prompt, all steps and the answer of a coding agent after an update of a made-up game."
   path="/session"
 />
 
 <div class="wrap page">
-  <h1>The agent's session</h1>
+  <h1>The whole session</h1>
   <p class="lead">
-    {session.model} fixed the example project in {session.seconds} seconds and {steps.length} steps.
-    Long output is cut and paths are shortened. Nothing else in the recording was changed.
+    {session.model} needed {session.seconds} seconds to update the mods, docs and wiki of Bulb &amp; Barrow. Long output and some paths are shortened.
   </p>
-  <p class="quiet">Recorded on {date} with the coding agent {session.agent} and Diffodil {session.version}.</p>
+  <p class="quiet">Recorded on {date} with {session.agent} and Diffodil {session.version}</p>
   <h2>Prompt</h2>
   <blockquote class="sheet">{session.prompt.replaceAll("`", "")}</blockquote>
   <h2>Steps</h2>

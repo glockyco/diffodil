@@ -25,7 +25,7 @@ internal sealed partial class ReferenceFolder : IAssemblyResolver
         }
 
         if (_paths.Count == 0)
-            throw new UserErrorException("The reference folders hold no DLL.");
+            throw new UserErrorException("There are no DLLs in the reference folders.");
     }
 
     /// <summary>

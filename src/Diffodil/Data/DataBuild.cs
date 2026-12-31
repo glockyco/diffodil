@@ -44,7 +44,7 @@ internal sealed record DataBuild(
     {
         var found = tables.ToDictionary(table => table.Name, StringComparer.Ordinal);
         if (found.Values.All(table => table.Rows.Count == 0))
-            throw new UserErrorException($"{path} holds no data.");
+            throw new UserErrorException($"There is no data in {path}.");
         return new DataBuild(path, files, found);
     }
 

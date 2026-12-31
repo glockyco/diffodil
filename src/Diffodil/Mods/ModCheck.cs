@@ -170,7 +170,7 @@ internal sealed class ModCheck
         {
             count++;
             if (hook.IsComputed && hook.Target.MethodName is null)
-                _cannotCheck.Add($"hook {hook.Name}: finds its target in code");
+                _cannotCheck.Add($"patch {hook.Name}: finds its target in code");
             else
                 CheckHook(hook);
         }
@@ -184,7 +184,7 @@ internal sealed class ModCheck
         if (target.Type is null || target.MethodName is null)
         {
             _problems.Add(
-                $"hook {hook.Name}: its attributes name no {(target.Type is null ? "type" : "method")}"
+                $"patch {hook.Name}: no {(target.Type is null ? "type" : "method")} given in its attributes"
             );
             return;
         }
@@ -196,7 +196,7 @@ internal sealed class ModCheck
         if (assembly is null || !_references.Has(assembly))
         {
             _cannotCheck.Add(
-                $"hook {hook.Name}: {shown} is in {assembly ?? "an unknown assembly"}, which the reference folders don't have"
+                $"patch {hook.Name}: {shown} is in {assembly ?? "an unknown assembly"}, which the reference folders don't have"
             );
             return;
         }
@@ -214,14 +214,14 @@ internal sealed class ModCheck
         if (methods.Length == 0 && namesOnly)
         {
             _cannotCheck.Add(
-                $"hook {hook.Name}: {shown} is private or missing, and the references hold only public names"
+                $"patch {hook.Name}: {shown} is private or missing, and the references hold only public names"
             );
             return;
         }
 
         if (methods is not [var method])
         {
-            _problems.Add($"hook {hook.Name}: {shown} has {methods.Length} matches instead of 1");
+            _problems.Add($"patch {hook.Name}: {shown} has {methods.Length} matches instead of 1");
             return;
         }
 
@@ -241,7 +241,7 @@ internal sealed class ModCheck
     )
     {
         TypeReference? given;
-        string missing = $"{shown} has no parameter named {parameter.Name}";
+        string missing = $"no parameter named {parameter.Name} in {shown}";
         switch (parameter.Name)
         {
             case "__state"
@@ -259,11 +259,11 @@ internal sealed class ModCheck
                 break;
             case { } name when name.StartsWith("___", StringComparison.Ordinal):
                 given = FindField(method.DeclaringType, name[3..]);
-                missing = $"{Name(method.DeclaringType)} has no field named {name[3..]}";
+                missing = $"no field named {name[3..]} in {Name(method.DeclaringType)}";
                 if (given is null && namesOnly)
                 {
                     _cannotCheck.Add(
-                        $"hook {hook.Name}: the field {name[3..]} of {Name(method.DeclaringType)} is private or missing, and the references hold only public names"
+                        $"patch {hook.Name}: the field {name[3..]} of {Name(method.DeclaringType)} is private or missing, and the references hold only public names"
                     );
                     return;
                 }
@@ -274,7 +274,7 @@ internal sealed class ModCheck
                     && int.TryParse(name[2..], CultureInfo.InvariantCulture, out int index):
                 given =
                     index < method.Parameters.Count ? method.Parameters[index].ParameterType : null;
-                missing = $"{shown} has no parameter with the number {index}";
+                missing = $"no parameter number {index} in {shown}";
                 break;
             default:
                 given = method
@@ -285,14 +285,14 @@ internal sealed class ModCheck
 
         string wanted = Plain(parameter.ParameterType);
         if (given is null)
-            _problems.Add($"hook {hook.Name}: {missing}");
+            _problems.Add($"patch {hook.Name}: {missing}");
         else if (Fits(given, wanted) is not { } fits)
             _cannotCheck.Add(
-                $"hook {hook.Name}: takes {parameter.Name} as {wanted}, and {shown} passes {Plain(given)}. The references lack a base type to compare them"
+                $"patch {hook.Name}: {parameter.Name} is {wanted} in the patch and {Plain(given)} in {shown}. A base type is missing from the references, so these can't be compared"
             );
         else if (!fits)
             _problems.Add(
-                $"hook {hook.Name}: takes {parameter.Name} as {wanted}, but {shown} passes {Plain(given)}"
+                $"patch {hook.Name}: {parameter.Name} is {wanted} in the patch, but {Plain(given)} in {shown}"
             );
     }
 

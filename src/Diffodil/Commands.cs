@@ -15,7 +15,7 @@ internal static class Commands
 
     private static readonly Option<string> Project = new("--project")
     {
-        Description = "A folder of the project. Default: the current one",
+        Description = "A folder of the project",
         DefaultValueFactory = _ => ".",
         Recursive = true,
     };
@@ -84,7 +84,7 @@ internal static class Commands
         };
         Command command = new(
             "init",
-            "Write diffodil.toml from the mods, texts and exports in this folder, and save the installed build"
+            "Create diffodil.toml for the mods, texts and exports in this folder, and save the installed build"
         )
         {
             game,
@@ -115,7 +115,7 @@ internal static class Commands
         Option<string?> from = new("--from")
         {
             Description =
-                "The older build: a number, a folder with a build or the whole game, or an Assembly-CSharp.dll. 123=<path> sets the number of the build at a path. Default: the last build whose changes are all handled, or else the one before the newest",
+                "The older build: a number, a folder with a build or the whole game, or an Assembly-CSharp.dll. 123=<path> sets the number of the build at a path. Default: the last build with all changes done, or the second newest",
         };
         Option<string?> to = new("--to")
         {
@@ -189,7 +189,7 @@ internal static class Commands
     private static readonly Option<bool> Empty = new("--empty")
     {
         Description =
-            "Tables and columns that are empty in both builds. The export may have a bug there",
+            "Tables and columns that are empty in both builds. They may be missing from your export by mistake",
     };
 
     private static Command Show()
@@ -246,12 +246,12 @@ internal static class Commands
         Option<bool> rest = new("--rest") { Description = "Every change that is still open" };
         Option<string> note = new("--note")
         {
-            Description = "What you did, or why nothing was needed",
+            Description = "What you did, or why you didn't have to do anything",
             Required = true,
         };
         Command command = new(
             "done",
-            "Record in diffodil.done.json that you handled changes. Once all are handled, the next check starts from the new build"
+            "Mark changes as done in diffodil.done.json. Once all are done, the next update is compared with the new build"
         )
         {
             names,
@@ -280,7 +280,7 @@ internal static class Commands
     {
         Command command = new(
             "keep",
-            "Save the installed build without comparing it, for example from a scheduled task. Steam deletes its files with the next update"
+            "Save the installed build without comparing it, for example from a scheduled task. Steam replaces the old files with the next update"
         );
         command.SetAction(parsed =>
             Guard(() =>
@@ -293,7 +293,7 @@ internal static class Commands
                 var kept = Checker.Keep(project, game);
                 Print(
                     kept.Added
-                        ? $"Kept build {kept.BuildId} in {kept.Folder}."
+                        ? $"Saved build {kept.BuildId} in {kept.Folder}."
                         : $"Build {kept.BuildId} is already in {kept.Folder}."
                 );
                 return Ran;
@@ -306,7 +306,7 @@ internal static class Commands
     {
         Command command = new(
             "guide",
-            "Print the guide: how to work through an update, every key of diffodil.toml, and the limits"
+            "Print the guide, with the steps after an update, all settings and the limits"
         );
         command.SetAction(_ =>
         {

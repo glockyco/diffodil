@@ -63,12 +63,12 @@ internal sealed class Answer(bool all)
         Add(
             result.Old is null || result.Old == result.New
                 ? $"{game}build {result.New}."
-                : $"{game}build {result.Old} to {result.New}: {Count(open.Length, "open change")}, {linked.Length} linked to your files, {result.Changes.Count - open.Length} handled."
+                : $"{game}build {result.Old} to {result.New}: {Count(open.Length, "open change")}, {linked.Length} linked to your files, {result.Changes.Count - open.Length} done."
         );
 
         if (result.NotChecked.Count > 0)
             Section("Not checked:", result.NotChecked.Select(item => $"  {item}"));
-        WriteMods(result);
+        WriteMods(result, open);
         WriteDeadLinks(result);
         WriteProblems(problems);
         WriteLinked(linked);
@@ -80,8 +80,8 @@ internal sealed class Answer(bool all)
             Section(
                 "Next:",
                 [
-                    "  diffodil show <name>...       a change with its diff or values, also a whole type or table",
-                    "  diffodil show --not-linked    all changes that are not linked",
+                    "  diffodil show <name>...       see a change, or all changes in a type or table",
+                    "  diffodil show --not-linked    see all changes that are not linked",
                     "  diffodil done <name>... --note \"<what you did>\"",
                 ]
             );
@@ -91,7 +91,7 @@ internal sealed class Answer(bool all)
     {
         if (result.DeadLinks.Count == 0)
             return;
-        Section("Your files name code that does not exist in either build:", []);
+        Section("Mentioned in your files, but not found in either build:", []);
         AddList(
             result.DeadLinks,
             item => $"  {item}",
@@ -104,10 +104,7 @@ internal sealed class Answer(bool all)
     {
         if (problems.Length == 0)
             return;
-        Section(
-            "Possible errors in the exported data. Check whether the export or the game caused them:",
-            []
-        );
+        Section("Possible errors in the exported data. Check the export first:", []);
         AddList(
             problems,
             change => $"  {change.Text}",
@@ -133,7 +130,7 @@ internal sealed class Answer(bool all)
             return;
         int count = open.Sum(change => change.NewFields?.Count ?? 0);
         Section(
-            $"New data fields ({count}). If you export the game's data, decide whether it needs them:",
+            $"New data fields ({count}). If you export the game's data, you may want to add them:",
             []
         );
         AddList(
@@ -162,7 +159,7 @@ internal sealed class Answer(bool all)
                         $"{item.Field.Name} {item.Field.Type}"
                         + (group.Key.IsUsed ? $" ({Some(item.Field.Users, 2)})" : "")
                     );
-                    return $"{(group.Key.IsUsed ? "Used or cited:" : "Nothing of yours uses or cites")} {group.Key.Group}{extends}: {string.Join(", ", names)}";
+                    return $"{(group.Key.IsUsed ? "Already used:" : "Not used yet:")} {group.Key.Group}{extends}: {string.Join(", ", names)}";
                 }),
         ];
 
@@ -171,7 +168,7 @@ internal sealed class Answer(bool all)
         if (others.Length == 0)
             return;
         Section(
-            $"Not linked ({others.Length}). Read these too. A text or a mod can depend on them without naming them:",
+            $"Not linked ({others.Length}). Read these too, since your files can still be affected:",
             []
         );
         AddList(
@@ -183,7 +180,7 @@ internal sealed class Answer(bool all)
         );
     }
 
-    private void WriteMods(Result result)
+    private void WriteMods(Result result, Change[] open)
     {
         if (result.Mods.Count == 0)
             return;
@@ -196,25 +193,29 @@ internal sealed class Answer(bool all)
                 string.Join(
                     '\n',
                     mod.Problems.Select(problem => $"    {problem}")
-                        .Prepend(
-                            $"  {mod.Mod} no longer matches the game, {Count(mod.Problems.Count, "problem")}:"
-                        )
+                        .Prepend($"  {mod.Mod}: {Count(mod.Problems.Count, "problem")}")
                 ),
             _length + 2000,
-            left => $"  {Some(left.Select(mod => mod.Mod), 10)} also no longer match the game."
+            left =>
+                $"  More problems in {Some(left.Select(mod => mod.Mod), 10)}: diffodil show <mod>.dll"
         );
         if (fitting.Length > 0)
         {
-            Add($"  No {(result.Old is null ? "" : "new ")}problem: {Some(fitting, 12)}.");
+            Add($"  No {(result.Old is null ? "" : "new ")}problems: {Some(fitting, 12)}.");
             Add(
-                "  This check finds missing code. It does not notice when a method that a mod uses now behaves differently."
+                "  Only names and types were checked."
+                    + (
+                        open.Length == 0
+                            ? ""
+                            : " A mod can still break if a method works differently now, so read the changes below."
+                    )
             );
         }
 
         int known = result.Mods.Sum(mod => mod.Known.Count);
         int unclear = result.Mods.Sum(mod => mod.CannotCheck.Count);
         if (known > 0)
-            Add($"  {Count(known, "problem")} existed before the update: diffodil show <mod>.dll");
+            Add($"  {Count(known, "problem")} from before the update: diffodil show <mod>.dll");
         if (unclear > 0)
             Add(
                 $"  {Count(unclear, "lookup")} can't be checked without running the game: diffodil show <mod>.dll"
@@ -274,8 +275,11 @@ internal sealed class Answer(bool all)
             $"=== {change.Name}{(change.Title is null ? "" : $" ({change.Title})")}: {change.What}",
         ];
         if (change.Note is not null)
-            lines.Add($"Handled: {change.Note}");
-        lines.AddRange(Places(change, int.MaxValue).Select(place => $"Yours: {place}"));
+            lines.Add($"Done: {change.Note}");
+        lines.AddRange(
+            Places(change, int.MaxValue)
+                .Select(place => $"{char.ToUpperInvariant(place[0])}{place[1..]}")
+        );
         lines.Add(
             change.Text.Length > 0 ? change.Text
             : change.Area == Area.Code ? "There is no C# for an IL2CPP game."
@@ -293,22 +297,34 @@ internal sealed class Answer(bool all)
                 [
                     .. group.Select(place => place.Where).Where(text => text.Length > 0),
                 ];
-                string verb = group.Key.Kind switch
+                string how = group.Key.Kind switch
                 {
-                    LinkKind.Patches => "patches it in",
-                    LinkKind.Calls => "calls it in",
-                    LinkKind.Writes => "writes it in",
-                    LinkKind.Reads => "reads it in",
-                    LinkKind.UsesType => "uses the type",
-                    LinkKind.NamedInString => "looks it up by name in",
-                    LinkKind.Citation => "cites it in line",
-                    LinkKind.Mention => "names it in line",
-                    LinkKind.SharesField => "uses the same field in",
-                    LinkKind.MayName => "may name it in line",
-                    LinkKind.OldValue => "may hold its old value in line",
-                    _ => "has",
+                    LinkKind.Patches => "patched",
+                    LinkKind.Calls => "called",
+                    LinkKind.Writes => "written",
+                    LinkKind.Reads => "read",
+                    LinkKind.UsesType => "used as a type",
+                    LinkKind.NamedInString => "looked up by name",
+                    LinkKind.Structured => "listed",
+                    LinkKind.Citation => "cited",
+                    LinkKind.Mention => "mentioned",
+                    LinkKind.SharesField => "same field used",
+                    LinkKind.MayName => "maybe mentioned",
+                    _ => "old value maybe",
                 };
-                return $"{group.Key.Source} {verb} {Some(where, most)}".TrimEnd();
+                string place = Some(where, most);
+                bool isLine =
+                    group.Key.Kind
+                    is LinkKind.Citation
+                        or LinkKind.Mention
+                        or LinkKind.MayName
+                        or LinkKind.OldValue;
+                return $"{how} in {group.Key.Source}"
+                    + (
+                        place.Length == 0 ? ""
+                        : isLine ? $":{place}"
+                        : $" ({place})"
+                    );
             });
 
     private static string Some(IEnumerable<string> items, int most)

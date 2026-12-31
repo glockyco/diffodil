@@ -26,7 +26,7 @@ internal sealed class DataComparer
     {
         if (older.IsCopyOf(newer))
             throw new UserErrorException(
-                "Both builds hold the same files. Extract the data of the new build first."
+                "The files of both builds are the same. Export the data from the new build first."
             );
         rules.Check(older, newer);
         return new DataComparer(older, newer, rules).Run();
@@ -42,7 +42,7 @@ internal sealed class DataComparer
                 .Where(table => !_newer.Tables.ContainsKey(table.Name))
                 .Select(table => new DataNote(
                     table.Name,
-                    $"The table {table.Name} is gone. It had {Rows(table.Rows.Count)}."
+                    $"The table {table.Name} is gone ({Rows(table.Rows.Count)} before)."
                 ))
         );
 
@@ -229,7 +229,7 @@ internal sealed class DataComparer
             _problems.Add(
                 new DataNote(
                     pair.Name,
-                    $"{pair.Name} is empty. It had {Rows(pair.Older.Rows.Count)}."
+                    $"{pair.Name} is empty now ({Rows(pair.Older.Rows.Count)} before)."
                 )
             );
             return result;
@@ -246,7 +246,10 @@ internal sealed class DataComparer
         int gone = table.Key.Count == 0 ? table.OldRows - table.NewRows : table.Gone.Count;
         if (gone >= 10 && gone * 10 >= table.OldRows || gone >= 3 && gone * 2 >= table.OldRows)
             _problems.Add(
-                new DataNote(table.Name, $"{table.Name} lost {gone:N0} of {Rows(table.OldRows)}.")
+                new DataNote(
+                    table.Name,
+                    $"{gone:N0} of {Rows(table.OldRows)} are gone from {table.Name}."
+                )
             );
         if (table.NewRows - table.OldRows >= 10 && table.NewRows >= table.OldRows * 2)
             _problems.Add(

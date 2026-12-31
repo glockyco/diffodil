@@ -30,7 +30,7 @@ internal static class JsonTables
         if (root.ValueKind == JsonValueKind.Array)
             return [ReadList(name, root)];
         if (root.ValueKind != JsonValueKind.Object)
-            throw new UserErrorException($"{name}.json holds neither a list nor an object.");
+            throw new UserErrorException($"Expected a list or an object in {name}.json.");
 
         List<DataTable> tables = [];
         DataTable values = new(name, ["name"]);

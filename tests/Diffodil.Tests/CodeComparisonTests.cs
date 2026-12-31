@@ -263,7 +263,7 @@ public sealed class CodeComparisonTests : IDisposable
             $"Source: {citation}\nPlain text about Player.Gone and Nobody.cs:Damage2.\n"
         );
         Assert.Equal(
-            [$"docs/a.md:1 names {target}, which neither build has"],
+            [$"{target} in docs/a.md:1"],
             Run("""text = { files = ["docs/*.md"] }""").DeadLinks
         );
     }

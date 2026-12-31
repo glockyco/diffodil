@@ -54,8 +54,7 @@ internal sealed record Link(string Type, string? Member, string? Signature, Plac
 /// <summary>An explicit reference to a member that neither build has.</summary>
 internal sealed record DeadLink(Place Place, string Target)
 {
-    public string Message =>
-        $"{Place.Source}:{Place.Where} names {Target}, which neither build has";
+    public string Message => $"{Target} in {Place.Source}:{Place.Where}";
 }
 
 internal sealed record LinkResult(IReadOnlyList<Link> Links, IReadOnlyList<DeadLink> Dead);

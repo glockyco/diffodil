@@ -145,7 +145,11 @@ public sealed class CommandTests : IDisposable
             """,
             File.ReadAllText(_folder.At("project", ProjectFile.FileName))
         );
-        Assert.Contains("docs/**/*.md (1 files, 1 mention", answer, StringComparison.Ordinal);
+        Assert.Contains(
+            "docs/**/*.md (files: 1, with names from the game's code: 1",
+            answer,
+            StringComparison.Ordinal
+        );
         Assert.True(File.Exists(_folder.At("builds", "100", "Assembly-CSharp.dll")));
         // It never replaces a file that somebody may have edited.
         Assert.Contains("already exists", Expect(2, "init"), StringComparison.Ordinal);
@@ -182,27 +186,27 @@ public sealed class CommandTests : IDisposable
         Init();
         string first = Expect(0, "check");
         Assert.Contains("Not checked:\n  Code and data", first, StringComparison.Ordinal);
-        Assert.Contains("No problem: PriceTag.dll.", first, StringComparison.Ordinal);
+        Assert.Contains("No problems: PriceTag.dll.", first, StringComparison.Ordinal);
 
         UpdateWithChanges();
         string answer = Expect(0, "check");
         Assert.Contains(
-            "Marsh, build 100 to 200: 3 open changes, 2 linked to your files, 0 handled.",
+            "Marsh, build 100 to 200: 3 open changes, 2 linked to your files, 0 done.",
             answer,
             StringComparison.Ordinal
         );
         Assert.Contains(
-            "PriceTag.dll no longer matches the game, 1 problem:\n    hook PricePatch.Postfix: Shop.Price has no parameter named coins",
+            "PriceTag.dll: 1 problem\n    patch PricePatch.Postfix: no parameter named coins in Shop.Price",
             answer,
             StringComparison.Ordinal
         );
         Assert.Contains(
-            "Shop.Price +2 -2\n    PriceTag.dll patches it in PricePatch.Postfix\n    docs/shop.md names it in line 1",
+            "Shop.Price +2 -2\n    patched in PriceTag.dll (PricePatch.Postfix)\n    mentioned in docs/shop.md:1",
             answer,
             StringComparison.Ordinal
         );
         Assert.Contains(
-            "items/cap (Moss Cap) changed: price: 3, now 4\n    docs/shop.md names it in line 2",
+            "items/cap (Moss Cap) changed: price: 3, now 4\n    mentioned in docs/shop.md:2",
             answer,
             StringComparison.Ordinal
         );
@@ -213,16 +217,16 @@ public sealed class CommandTests : IDisposable
             Expect(0, "done", "Shop.Price", "--note", "Renamed the parameter"),
             StringComparison.Ordinal
         );
-        Assert.Contains("1 handled", Expect(0, "check"), StringComparison.Ordinal);
+        Assert.Contains("1 done", Expect(0, "check"), StringComparison.Ordinal);
         Assert.Contains(
-            "Handled: Renamed the parameter",
+            "Done: Renamed the parameter",
             Expect(0, "show", "Shop.Price"),
             StringComparison.Ordinal
         );
         Expect(0, "done", "--rest", "--note", "Nothing to do");
         // Everything is handled, so the next update is compared with build 200.
         Assert.Contains(
-            "Every change up to build 200 is handled",
+            "All changes up to build 200 are done",
             Expect(0, "check"),
             StringComparison.Ordinal
         );
@@ -304,7 +308,7 @@ public sealed class CommandTests : IDisposable
         Expect(0, "check");
         Assert.Contains("--help", Expect(2, "check", "--form", "100"), StringComparison.Ordinal);
         Assert.Contains(
-            "It has 100, 200",
+            "only 100, 200",
             Expect(2, "check", "--from", "99"),
             StringComparison.Ordinal
         );
@@ -358,7 +362,11 @@ public sealed class CommandTests : IDisposable
         UpdateWithChanges();
         File.Delete(_folder.At("project/exports/200.sqlite"));
         string answer = Expect(0, "check");
-        Assert.Contains("Data: build 200 has no export at", answer, StringComparison.Ordinal);
+        Assert.Contains(
+            "Data: there is no export of build 200 at",
+            answer,
+            StringComparison.Ordinal
+        );
         Assert.Contains("2 open changes", answer, StringComparison.Ordinal);
     }
 
@@ -373,7 +381,7 @@ public sealed class CommandTests : IDisposable
             "game = { app = 42, folder = \"server\", store = \"../builds\" }\nmods = { files = [\"mods/**/*.dll\"] }\n"
         );
         Assert.Contains(
-            "has not made its assemblies",
+            "assemblies from the mod loader are missing",
             Expect(0, "check"),
             StringComparison.Ordinal
         );
@@ -383,11 +391,7 @@ public sealed class CommandTests : IDisposable
             "Assembly-CSharp",
             "public class Shop { }"
         );
-        Assert.Contains(
-            "PriceTag.dll no longer matches the game",
-            Expect(0, "check"),
-            StringComparison.Ordinal
-        );
+        Assert.Contains("PriceTag.dll: 1 problem", Expect(0, "check"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -433,17 +437,17 @@ public sealed class CommandTests : IDisposable
         string answer = Expect(0, "check");
         Assert.Contains(
             """
-            New data fields (3). If you export the game's data, decide whether it needs them:
-              Nothing of yours uses or cites Aegis (new, extends Skill): Wards List<int>
-              Nothing of yours uses or cites Skill: tags string[]
-              Used or cited: Skill: Reach float (docs/skill.md)
+            New data fields (3). If you export the game's data, you may want to add them:
+              Not used yet: Aegis (new, extends Skill): Wards List<int>
+              Not used yet: Skill: tags string[]
+              Already used: Skill: Reach float (docs/skill.md)
             """,
             answer,
             StringComparison.Ordinal
         );
         Assert.Contains("Aegis: new, extends Skill", answer, StringComparison.Ordinal);
         Assert.StartsWith(
-            "Nothing of yours uses or cites Aegis",
+            "Not used yet: Aegis",
             Expect(0, "show", "--new-fields"),
             StringComparison.Ordinal
         );

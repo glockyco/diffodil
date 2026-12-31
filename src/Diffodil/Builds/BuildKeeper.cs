@@ -74,7 +74,7 @@ internal static class BuildKeeper
             : BuildFolder.NativeBinary;
         if (File.Exists(Path.Combine(target, other)))
             throw new UserErrorException(
-                $"{target} already holds {other}, so it is the other one of the game's client and server. Keep each in a store of its own."
+                $"There is already a {other} in {target}, so the client and the server of the game would end up in the same place. Use a different store for each."
             );
         foreach (
             string path in Directory
@@ -92,7 +92,7 @@ internal static class BuildKeeper
                 throw new UserErrorException($"{path} no longer matches its {BuildInfo.FileName}.");
             if (files.TryGetValue(name, out var current) && current != kept)
                 throw new UserErrorException(
-                    $"{target} already holds a different {name}. Nothing was changed."
+                    $"There is already a different {name} in {target}. Nothing was changed."
                 );
             files.TryAdd(name, kept);
         }

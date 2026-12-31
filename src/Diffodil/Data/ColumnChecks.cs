@@ -29,7 +29,7 @@ internal sealed class ColumnChecks(IReadOnlyList<TablePair> pairs, DataRules rul
         if (gone.Length > 0)
             yield return new DataNote(
                 pair.Name,
-                $"{pair.Name} lost {(gone.Length == 1 ? "the column" : $"{gone.Length:N0} columns:")} {string.Join(", ", gone.Select(column => Filled(pair.Older, column)))}."
+                $"{(gone.Length == 1 ? "Column" : $"{gone.Length:N0} columns")} missing from {pair.Name}: {string.Join(", ", gone.Select(column => Filled(pair.Older, column)))}"
             );
         if (pair.Older.Rows.Count < 2 || pair.Newer.Rows.Count < 2)
             yield break;
@@ -42,7 +42,7 @@ internal sealed class ColumnChecks(IReadOnlyList<TablePair> pairs, DataRules rul
                 string value = after.First();
                 yield return new DataNote(
                     $"{pair.Name}.{column}",
-                    $"{pair.Name}.{column} holds {(value.Length == 0 ? "nothing" : value)} in all {DataComparer.Rows(pair.Newer.Rows.Count)}. Before it held {before.Count:N0} different values."
+                    $"{pair.Name}.{column} is {(value.Length == 0 ? "empty" : value)} in all {DataComparer.Rows(pair.Newer.Rows.Count)} now. There were {before.Count:N0} different values before."
                 );
                 continue;
             }
@@ -55,7 +55,7 @@ internal sealed class ColumnChecks(IReadOnlyList<TablePair> pairs, DataRules rul
             )
                 yield return new DataNote(
                     $"{pair.Name}.{column}",
-                    $"{pair.Name}.{column} lost most of its values. {newFilled:N0} of {DataComparer.Rows(pair.Newer.Rows.Count)} have one, before {oldFilled:N0} of {pair.Older.Rows.Count:N0}."
+                    $"{pair.Name}.{column} is empty in most rows now. {newFilled:N0} of {DataComparer.Rows(pair.Newer.Rows.Count)} have a value, down from {oldFilled:N0} of {pair.Older.Rows.Count:N0}."
                 );
         }
     }

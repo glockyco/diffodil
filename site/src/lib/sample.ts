@@ -20,25 +20,23 @@ export const sample = data as unknown as Omit<typeof data, "changes"> & { change
 export const change = (name: string) => sample.changes.find((item) => item.name === name)!;
 export const fix = (path: string) => sample.files.find((item) => item.path === path)!;
 
-const verbs: Record<string, string> = {
-  patches: "patches it",
-  calls: "calls it",
-  reads: "reads it",
-  writes: "writes it",
-  mention: "names it",
-  mayName: "may name it",
-  oldValue: "may hold the old value",
-  sharesField: "uses the same field",
+const how: Record<string, string> = {
+  patches: "Patched in",
+  calls: "Called in",
+  reads: "Read in",
+  writes: "Written in",
+  mention: "Mentioned in",
+  mayName: "Maybe mentioned in",
 };
 
-/** The files that depend on a change, each once, with how. */
-export function files(item: Change) {
+/** The project's files for a change, grouped by how they use it. */
+export function links(item: Change) {
   const found = new Map<string, Set<string>>();
-  for (const place of item.places) {
-    if (!found.has(place.source)) found.set(place.source, new Set());
-    found.get(place.source)!.add(verbs[place.kind] ?? "depends on it");
+  for (const { kind, source } of item.places) {
+    const label = how[kind] ?? "Used in";
+    found.set(label, (found.get(label) ?? new Set()).add(source));
   }
-  return [...found].map(([path, how]) => ({ path, how: [...how].join(", ") }));
+  return [...found].map(([label, paths]) => ({ label, paths: [...paths] }));
 }
 
 /** The text of a change as a diff. Data has old and new values instead of lines. */

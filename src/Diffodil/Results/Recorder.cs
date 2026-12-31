@@ -8,12 +8,12 @@ internal static class Recorder
     public static string Run(string project, IReadOnlyList<string> names, bool rest, string note)
     {
         if (names.Count == 0 && !rest)
-            throw new UserErrorException("Name the changes that you handled, or add --rest.");
+            throw new UserErrorException("Name the changes that are done, or add --rest.");
         if (note.Trim().Length == 0)
             throw new UserErrorException("The note is empty. Say what you did.");
         var result = Result.Load(project);
         if (result.Old is null)
-            throw new UserErrorException("The last check compared no two builds.");
+            throw new UserErrorException("There were no two builds to compare in the last check.");
         HashSet<Change> handled = [];
         foreach (string name in names)
         {
@@ -44,7 +44,7 @@ internal static class Recorder
         DoneFile.Load(project).After(result).Save(project);
         int open = result.Changes.Count(change => change.IsOpen);
         return open == 0
-            ? $"Every change up to build {result.New} is handled. The next check starts there. Commit {DoneFile.FileName}."
+            ? $"All changes up to build {result.New} are done. The next update will be compared with this build. Commit {DoneFile.FileName}."
             : $"{open} changes are still open.";
     }
 }

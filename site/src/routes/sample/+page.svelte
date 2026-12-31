@@ -1,15 +1,15 @@
 <script lang="ts">
   import Diff from "#lib/components/Diff.svelte";
   import Seo from "#lib/components/Seo.svelte";
-  import { asDiff, files, sample } from "#lib/sample.js";
+  import { asDiff, links, sample } from "#lib/sample.js";
 
   const linked = sample.changes.filter((item) => item.places.length > 0);
   const others = sample.changes.filter((item) => item.places.length === 0);
 </script>
 
 <Seo
-  title="Example: an update of Bulb & Barrow | Diffodil"
-  description="All changes that Diffodil found in an update of an invented game, with the files that are linked to each one and the agent's notes."
+  title="Example: changes in Bulb & Barrow | Diffodil"
+  description="An update of a made-up game, with all changes in its code and data, the affected files of a project and an agent's notes."
   path="/sample"
 />
 
@@ -21,49 +21,42 @@
     </header>
     <Diff text={asDiff(item)} label="What changed in {item.name}" />
     <div class="notes">
-      {#each files(item) as file}
-        <p><span class="yours">{file.path}</span> {file.how}</p>
+      {#each links(item) as { label, paths }}
+        <p>{label} {#each paths as path, index}{index ? ", " : ""}<span class="yours">{path}</span>{/each}</p>
       {/each}
-      <p><strong>The agent's note:</strong> {item.note}</p>
+      <p><strong>Note:</strong> {item.note}</p>
     </div>
   </article>
 {/snippet}
 
 <div class="wrap page">
-  <h1>An update of {sample.game}</h1>
+  <h1>Changes in Bulb &amp; Barrow</h1>
   <p class="lead">
-    These are all changes that Diffodil found between build {sample.old} and build {sample.new} of the
-    invented game, the files that are linked to them, and what the agent noted for each.
-  </p>
-  <p>
-    <a href="/session">Read the agent's session</a>, or
-    <a href="https://github.com/glockyco/diffodil/tree/main/sample">try the example yourself</a>.
+    Bulb &amp; Barrow is a made-up game. {sample.session.model} fixed the mods, docs and wiki after the update from build {sample.old} to {sample.new} and wrote a note about each change. You can also read <a href="/session">the whole session</a> or <a href="https://github.com/glockyco/diffodil/tree/main/sample">try the example yourself</a>.
   </p>
 
   <h2>Mods</h2>
-  {#each sample.mods as mod}
+  {#each [...sample.mods].sort((a, b) => b.problems.length - a.problems.length) as mod}
     <article class="sheet mod">
       <p>
         <span class="yours">{mod.mod}</span>
-        {mod.problems.length ? "no longer matches the game" : "still matches the game"}
+        {mod.problems.length ? "1 problem" : "No problems"}
       </p>
       {#each mod.problems as problem}<p><code>{problem}</code></p>{/each}
       {#if mod.mod === "PriceBoard.dll"}
         <p class="quiet">
-          Every method that it uses still exists. It breaks anyway, because the game now writes prices
-          as 1,450 and the mod can't read the comma. See <code>Stall.Refresh</code> below.
+          This mod is broken as well, although all names and types are still correct. Since the update, prices are written as 1,450 instead of 1450, and the mod crashes when it tries to read the comma.
         </p>
       {/if}
     </article>
   {/each}
 
-  <h2>Linked to the project's files ({linked.length})</h2>
+  <h2>Linked to your files ({linked.length})</h2>
   {#each linked as item}{@render entry(item)}{/each}
 
   <h2>Not linked ({others.length})</h2>
   <p>
-    None of the project's files mention these by name. The agent read them too and noticed that
-    <span class="yours">docs/seasons.md</span> was missing the new fourth season.
+    Some files can be out of date without a link. Here it was <span class="yours">docs/seasons.md</span>, because there is a new season.
   </p>
   {#each others as item}{@render entry(item)}{/each}
 </div>

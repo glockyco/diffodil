@@ -1,8 +1,8 @@
 # Diffodil
 
-> A command-line tool for coding agents that maintain mods, wikis or databases of Unity games. After an update of the game, it lists what changed in the code and the exported data, and which files of the project depend on it.
+> A command-line tool for people who make mods, wikis or databases for Unity games, and for their coding agents. Use it after an update of the game to find out what changed in its code and data, and which files of a project may be out of date.
 
-- [Get started](https://diffodil.glockyco.com/get-started.md): Install Diffodil and set it up in a repository. Read this first when somebody asks you to set it up.
-- [Guide](https://diffodil.glockyco.com/guide.md): How to work through an update, all commands, the settings in diffodil.toml and the limits. `diffodil guide` prints the same text.
-- [Example](https://diffodil.glockyco.com/sample): All changes in an update of an invented game, the linked files and an agent's notes.
-- [Source](https://github.com/glockyco/diffodil)
+- [Get started](https://diffodil.glockyco.com/get-started.md): Install Diffodil and set it up in a repository. Read this first if you were asked to set it up.
+- [Guide](https://diffodil.glockyco.com/guide.md): How to work through an update, with all commands, settings and limits. You can also print it with `diffodil guide`.
+- [Example](https://diffodil.glockyco.com/sample): An update of a made-up game, with all changes and an agent's notes.
+- [Source code](https://github.com/glockyco/diffodil)

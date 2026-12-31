@@ -1,61 +1,53 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import Diff from "./Diff.svelte";
-  import { asDiff, change, files, fix } from "#lib/sample.js";
+  import { asDiff, change, fix } from "#lib/sample.js";
 
-  let { name, path, line }: { name: string; path: string; line: string } = $props();
+  let { name, path, title, children }: { name: string; path: string; title: string; children: Snippet } =
+    $props();
   const item = $derived(change(name));
-  // The text below the records says why this page needed nothing.
-  const own = $derived(files(item).filter((file) => file.path !== "docs/stall.md"));
 </script>
 
 <article class="sheet">
+  <header>
+    <h3>{title}</h3>
+    <p>{@render children()}</p>
+  </header>
   <section>
-    <h3>Change in the game</h3>
-    <p class="quiet"><code>{item.title ?? item.name}</code></p>
-    <Diff text={asDiff(item)} label="What the game changed" />
+    <p class="quiet">In the game: <code>{item.title ?? item.name}</code></p>
+    <Diff text={asDiff(item)} label="Change in the game" />
   </section>
   <section>
-    <h3>Linked files</h3>
-    <ul>
-      {#each own as file}
-        <li><span class="yours">{file.path}</span> {file.how}</li>
-      {/each}
-    </ul>
-    <p>{#each line.split("`") as part, index}{#if index % 2}<code>{part}</code>{:else}{part}{/if}{/each}</p>
-  </section>
-  <section>
-    <h3>The fix</h3>
-    <p><span class="yours">{path}</span></p>
-    <Diff text={fix(path).diff} label="What the agent changed" />
+    <p class="quiet">Fixed by the agent: <code>{path}</code></p>
+    <Diff text={fix(path).diff} label="Change by the agent" />
   </section>
 </article>
 
 <style>
   article {
     display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 6fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  header {
+    grid-column: 1 / -1;
+    padding: 1.1rem 1.1rem 1rem;
+    border-bottom: 1px solid var(--line);
+  }
+  h3 {
+    font-size: 1.15rem;
+    margin-bottom: 0.3rem;
   }
   section {
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    padding: 1.1rem 1.1rem 1.25rem;
+    padding: 0.9rem 1.1rem 1.25rem;
     min-width: 0;
   }
   section + section {
     border-left: 1px solid var(--line);
   }
-  h3 {
-    font-size: 1.05rem;
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    display: grid;
-    gap: 0.4rem;
-  }
-  @media (max-width: 56rem) {
+  @media (max-width: 52rem) {
     article {
       grid-template-columns: minmax(0, 1fr);
     }

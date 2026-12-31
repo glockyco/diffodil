@@ -27,9 +27,9 @@ internal static partial class NativeBuilds
         LayoutMoves moves = new(beforeLayout, afterLayout);
         List<string> notes =
         [
-            "This is an IL2CPP game, so the comparison reads machine code. It reports every method whose code may have changed. "
-                + "Expect about half of the reported bodies to be the same in the source. Changes to declarations are exact.",
-            $"In the new build, {afterSkipped} methods have no code of their own, such as abstract and generic ones, and only their declaration was compared.",
+            "This is an IL2CPP game, so only its machine code can be compared. "
+                + "Expect about half of the listed methods to be the same in the source. Changes to declarations are exact.",
+            $"Only the declaration was compared for {afterSkipped} methods without code of their own, such as abstract and generic ones.",
         ];
         if (older.UnityVersion != newer.UnityVersion)
             notes.Add(

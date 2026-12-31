@@ -42,8 +42,8 @@ internal sealed class BuildStore(string folder)
             return build;
         throw new UserErrorException(
             Builds.Count == 0
-                ? $"There is no build {build}, because {Folder} holds none yet."
-                : $"There is no build {build} in {Folder}. It has {string.Join(", ", Builds)}."
+                ? $"There is no build {build}. No builds are saved in {Folder} yet."
+                : $"There is no build {build} in {Folder}, only {string.Join(", ", Builds)}."
         );
     }
 
