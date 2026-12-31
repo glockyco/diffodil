@@ -1,0 +1,215 @@
+using GameChanges.Mods;
+
+namespace GameChanges.Tests;
+
+public sealed class ModCheckTests : IDisposable
+{
+    private const string Game = """
+        public class Npc
+        {
+            public int Level;
+            public string Title { get; set; }
+            public void Greet(string who) { }
+            public int Hit(int damage) => damage;
+            public int Hit(float damage) => 1;
+            private void Start() { }
+            private int secret;
+        }
+        public class Boss : Npc { public void Enrage(Npc target) { } }
+        """;
+
+    private const string Usings =
+        "using System; using HarmonyLib; using System.Reflection; using System.Collections.Generic;\n";
+
+    private readonly TestFolder _folder = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    /// <summary>Builds a mod against the full game and checks it against another version of the game.</summary>
+    private ModCheckResult Check(string mod, string? game = null)
+    {
+        string full = _folder.Compile("full", "Assembly-CSharp", Game);
+        string harmony = _folder.Compile("loader", "0Harmony", HarmonyStub.Source);
+        _folder.Compile("checked", "Assembly-CSharp", game ?? Game);
+        string dll = _folder.Compile("mod", "Mod", Usings + mod, full, harmony);
+        using ReferenceFolder references = new([_folder.At("checked"), _folder.At("loader")]);
+        return ModCheck.Run(dll, references);
+    }
+
+    [Fact]
+    public void AcceptsAModThatFits()
+    {
+        var result = Check(
+            """
+            [HarmonyPatch(typeof(Npc), "Greet")]
+            class GreetPatch { static void Postfix(Npc __instance, string who, ref int __state) { __instance.Level = 1; } }
+            """
+        );
+        Assert.Empty(result.Problems);
+        Assert.Empty(result.CannotCheck);
+        Assert.Equal(1, result.Hooks);
+        Assert.True(result.References > 0);
+    }
+
+    [Fact]
+    public void ReportsMissingTypesAndMembers()
+    {
+        var result = Check(
+            "class Use { int A(Npc npc) => npc.Level; void B(Boss boss) => boss.Enrage(null); }",
+            "public class Npc { public void Greet(string who) { } }"
+        );
+        Assert.Equal(
+            ["System.Int32 Npc::Level is missing", "type Boss is missing"],
+            result.Problems
+        );
+    }
+
+    [Fact]
+    public void ReadsTargetsFromTheMethodInsideAPatchClass()
+    {
+        const string mod = """
+            [HarmonyPatch]
+            class Loose
+            {
+                [HarmonyPatch(typeof(Npc), "Greet"), HarmonyPrefix] static void One() { }
+                [HarmonyPatch(typeof(Boss), "Enrage"), HarmonyPrefix] static void Two() { }
+            }
+            [HarmonyPatch(typeof(Npc))]
+            class Shared { [HarmonyPatch("Gone"), HarmonyPostfix] static void Three() { } }
+            """;
+        var result = Check(mod);
+        Assert.Equal(3, result.Hooks);
+        Assert.Equal(["hook Shared.Three: Npc.Gone has 0 matches instead of 1"], result.Problems);
+    }
+
+    [Fact]
+    public void TellsOverloadsApartByTheirArguments()
+    {
+        var result = Check(
+            """
+            [HarmonyPatch(typeof(Npc), "Hit")] class Unclear { static void Postfix() { } }
+            [HarmonyPatch(typeof(Npc), "Hit", typeof(float))] class Clear { static void Postfix(float damage) { } }
+            [HarmonyPatch(typeof(Npc), "Hit", typeof(string))] class Wrong { static void Postfix() { } }
+            [HarmonyPatch(typeof(Npc), "Hit", new[] { typeof(int) }, new[] { ArgumentType.Normal })] class Long { static void Postfix() { } }
+            """
+        );
+        Assert.Equal(
+            [
+                "hook Unclear.Postfix: Npc.Hit has 2 matches instead of 1",
+                "hook Wrong.Postfix: Npc.Hit(System.String) has 0 matches instead of 1",
+            ],
+            result.Problems
+        );
+    }
+
+    [Fact]
+    public void FindsAccessorsAndConstructors()
+    {
+        var result = Check(
+            """
+            [HarmonyPatch(typeof(Npc))]
+            class Parts
+            {
+                [HarmonyPatch("Title", MethodType.Getter), HarmonyPostfix] static void Get(ref string __result) { }
+                [HarmonyPatch("Level", MethodType.Setter), HarmonyPostfix] static void Set() { }
+                [HarmonyPatch(MethodType.Constructor), HarmonyPostfix] static void Make() { }
+            }
+            """
+        );
+        Assert.Equal(["hook Parts.Set: Npc.set_Level has 0 matches instead of 1"], result.Problems);
+    }
+
+    [Fact]
+    public void ReportsParametersThatTheGameCannotFill()
+    {
+        var result = Check(
+            """
+            [HarmonyPatch(typeof(Boss), "Enrage")]
+            class Patch
+            {
+                static void Prefix(Npc __instance, object target, string mood, ref int ___secret, string ___gone) { }
+                static IEnumerable<object> Transpiler(IEnumerable<object> instructions) => instructions;
+            }
+            [HarmonyPatch(typeof(Npc), "Greet")] class Wrong { static void Prefix(int who) { } }
+            """
+        );
+        Assert.Equal(
+            [
+                "hook Patch: Boss.Enrage gives nothing for System.String ___gone",
+                "hook Patch: Boss.Enrage gives nothing for System.String mood",
+                "hook Wrong.Prefix: Npc.Greet gives System.String for System.Int32 who",
+            ],
+            result.Problems
+        );
+    }
+
+    [Fact]
+    public void SaysWhatNamesOnlyReferencesCannotShow()
+    {
+        const string names = """
+            [assembly: System.Runtime.CompilerServices.ReferenceAssembly]
+            public class Npc { public void Greet(string who) { } }
+            """;
+        var result = Check(
+            """
+            [HarmonyPatch(typeof(Npc), "Start")] class Hidden { static void Postfix() { } }
+            [HarmonyPatch(typeof(Npc), "Greet")] class Field { static void Postfix(int ___secret) { } }
+            """,
+            names
+        );
+        Assert.Empty(result.Problems);
+        Assert.Equal(2, result.CannotCheck.Count);
+        Assert.Contains(result.CannotCheck, item =>
+            item.StartsWith(
+                "hook Hidden.Postfix: Npc.Start is private or missing",
+                StringComparison.Ordinal
+            )
+        );
+        Assert.Contains(result.CannotCheck, item =>
+            item.Contains("the field secret of Npc", StringComparison.Ordinal)
+        );
+    }
+
+    private const string Lookups = """
+        [HarmonyPatch]
+        class Computed
+        {
+            static IEnumerable<MethodBase> TargetMethods() { yield return AccessTools.Method(typeof(Npc), "Start"); }
+            static void Postfix() { }
+        }
+        class Look
+        {
+            static readonly FieldInfo Secret = typeof(Boss).GetField("secret");
+            static readonly FieldInfo Gone = AccessTools.Field(typeof(Npc), "gone");
+            static int Read(Npc npc) => Traverse.Create(npc).Field("secret").GetValue<int>();
+        }
+        """;
+
+    [Fact]
+    public void ChecksMembersThatAStringNames()
+    {
+        var result = Check(Lookups);
+        Assert.Equal(
+            ["Look..cctor: AccessTools.Field looks up Npc.gone, which is missing"],
+            result.Problems
+        );
+        Assert.Equal(
+            [
+                "Look.Read: Traverse.Field looks up \"secret\" of a type that only runs show",
+                "hook Computed.Postfix: finds its target in code",
+            ],
+            result.CannotCheck
+        );
+    }
+
+    [Fact]
+    public void CannotCheckPrivateLookupsAgainstNames()
+    {
+        var result = Check(
+            Lookups,
+            "[assembly: System.Runtime.CompilerServices.ReferenceAssembly] public class Npc { } public class Boss : Npc { }"
+        );
+        Assert.Empty(result.Problems);
+        Assert.Equal(5, result.CannotCheck.Count);
+    }
+}

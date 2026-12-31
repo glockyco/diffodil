@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>game-changes</ToolCommandName>
+    <PackageId>GameChanges</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>glockyco</Authors>
+    <Description>Shows what changed in a Unity game's code and which of our mods and texts depend on it.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageOutputPath>../../artifacts</PackageOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Fail instead of filling the memory of the computer when a file makes the tool misbehave. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="4294967296" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="GameChanges.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DiffPlex" />
+    <PackageReference Include="ICSharpCode.Decompiler" />
+    <PackageReference Include="Iced" />
+    <PackageReference Include="Microsoft.Extensions.FileSystemGlobbing" />
+    <PackageReference Include="Mono.Cecil" />
+    <PackageReference Include="Samboy063.LibCpp2IL" />
+    <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="Tomlyn" />
+  </ItemGroup>
+</Project>
