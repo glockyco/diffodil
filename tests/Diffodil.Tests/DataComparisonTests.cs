@@ -117,7 +117,7 @@ public sealed class DataComparisonTests : IDisposable
         );
         // A row without a name shows the names of the records it connects.
         Assert.Equal("changed: chance: 0.5, now 0.25", Shown("drops/Cave Bear 5 / Iron Sword 5"));
-        Assert.Equal("gone: chance: 0.5", Shown("drops/Cave Bear 9 / Iron Sword 9"));
+        Assert.Equal("removed: chance: 0.5", Shown("drops/Cave Bear 9 / Iron Sword 9"));
         Assert.Equal(
             "new: class: `Druid`\ndamage: 3\ntooltip: `Shoots`\nicon: 7",
             Shown("items/item:new")

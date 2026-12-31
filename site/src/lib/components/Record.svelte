@@ -10,21 +10,21 @@
 
 <article class="sheet">
   <section>
-    <h3>The game changed</h3>
+    <h3>Change in the game</h3>
     <p class="quiet"><code>{item.title ?? item.name}</code></p>
     <Diff text={asDiff(item)} label="What the game changed" />
   </section>
   <section>
-    <h3>That affects your files</h3>
+    <h3>Linked files</h3>
     <ul>
       {#each own as file}
         <li><span class="yours">{file.path}</span> {file.how}</li>
       {/each}
     </ul>
-    <p>{line}</p>
+    <p>{#each line.split("`") as part, index}{#if index % 2}<code>{part}</code>{:else}{part}{/if}{/each}</p>
   </section>
   <section>
-    <h3>The agent fixed it</h3>
+    <h3>The fix</h3>
     <p><span class="yours">{path}</span></p>
     <Diff text={fix(path).diff} label="What the agent changed" />
   </section>

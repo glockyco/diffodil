@@ -241,6 +241,7 @@ internal sealed class ModCheck
     )
     {
         TypeReference? given;
+        string missing = $"{shown} has no parameter named {parameter.Name}";
         switch (parameter.Name)
         {
             case "__state"
@@ -258,6 +259,7 @@ internal sealed class ModCheck
                 break;
             case { } name when name.StartsWith("___", StringComparison.Ordinal):
                 given = FindField(method.DeclaringType, name[3..]);
+                missing = $"{Name(method.DeclaringType)} has no field named {name[3..]}";
                 if (given is null && namesOnly)
                 {
                     _cannotCheck.Add(
@@ -272,6 +274,7 @@ internal sealed class ModCheck
                     && int.TryParse(name[2..], CultureInfo.InvariantCulture, out int index):
                 given =
                     index < method.Parameters.Count ? method.Parameters[index].ParameterType : null;
+                missing = $"{shown} has no parameter with the number {index}";
                 break;
             default:
                 given = method
@@ -282,14 +285,14 @@ internal sealed class ModCheck
 
         string wanted = Plain(parameter.ParameterType);
         if (given is null)
-            _problems.Add($"hook {hook.Name}: {shown} gives nothing for {wanted} {parameter.Name}");
+            _problems.Add($"hook {hook.Name}: {missing}");
         else if (Fits(given, wanted) is not { } fits)
             _cannotCheck.Add(
-                $"hook {hook.Name}: whether {shown} can give {Plain(given)} for {wanted} {parameter.Name}, because the references lack a base type"
+                $"hook {hook.Name}: takes {parameter.Name} as {wanted}, and {shown} passes {Plain(given)}. The references lack a base type to compare them"
             );
         else if (!fits)
             _problems.Add(
-                $"hook {hook.Name}: {shown} gives {Plain(given)} for {wanted} {parameter.Name}"
+                $"hook {hook.Name}: takes {parameter.Name} as {wanted}, but {shown} passes {Plain(given)}"
             );
     }
 

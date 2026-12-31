@@ -4,5 +4,4 @@
 | ----- | ------------- | ------ |
 | 1200  | 4             | Autumn |
 
-The best choice for a first bed, because it sells for more than any other bulb you can grow in four
-days.
+A good choice for a first bed, because it blooms after only four days.

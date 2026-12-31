@@ -81,7 +81,7 @@ internal sealed class Answer(bool all)
                 "Next:",
                 [
                     "  diffodil show <name>...       a change with its diff or values, also a whole type or table",
-                    "  diffodil show --not-linked    everything that nothing of yours names",
+                    "  diffodil show --not-linked    all changes that are not linked",
                     "  diffodil done <name>... --note \"<what you did>\"",
                 ]
             );
@@ -91,7 +91,7 @@ internal sealed class Answer(bool all)
     {
         if (result.DeadLinks.Count == 0)
             return;
-        Section("Your files name code that neither build has:", []);
+        Section("Your files name code that does not exist in either build:", []);
         AddList(
             result.DeadLinks,
             item => $"  {item}",
@@ -105,7 +105,7 @@ internal sealed class Answer(bool all)
         if (problems.Length == 0)
             return;
         Section(
-            "Problems in the data. The export or the game can be the cause, so look first:",
+            "Possible errors in the exported data. Check whether the export or the game caused them:",
             []
         );
         AddList(
@@ -171,7 +171,7 @@ internal sealed class Answer(bool all)
         if (others.Length == 0)
             return;
         Section(
-            $"Not linked ({others.Length}). Read these too, because a text or a mod can depend on them without naming them:",
+            $"Not linked ({others.Length}). Read these too. A text or a mod can depend on them without naming them:",
             []
         );
         AddList(
@@ -197,17 +197,17 @@ internal sealed class Answer(bool all)
                     '\n',
                     mod.Problems.Select(problem => $"    {problem}")
                         .Prepend(
-                            $"  {mod.Mod} no longer fits, {Count(mod.Problems.Count, "problem")}:"
+                            $"  {mod.Mod} no longer matches the game, {Count(mod.Problems.Count, "problem")}:"
                         )
                 ),
             _length + 2000,
-            left => $"  {Some(left.Select(mod => mod.Mod), 10)} also no longer fit."
+            left => $"  {Some(left.Select(mod => mod.Mod), 10)} also no longer match the game."
         );
         if (fitting.Length > 0)
         {
             Add($"  No {(result.Old is null ? "" : "new ")}problem: {Some(fitting, 12)}.");
             Add(
-                "  This checks that what a mod uses still exists, not that it still does the same."
+                "  This check finds missing code. It does not notice when a method that a mod uses now behaves differently."
             );
         }
 
@@ -257,7 +257,11 @@ internal sealed class Answer(bool all)
     {
         if (change is { What: "new", Extends: { } parent })
             return $"new, extends {parent}";
-        if (change.Area == Area.Data || change.Text.Length == 0 || change.What is "new" or "gone")
+        if (
+            change.Area == Area.Data
+            || change.Text.Length == 0
+            || change.What is "new" or "removed"
+        )
             return change.What;
         string[] lines = change.Text.Split('\n');
         return $"+{lines.Count(line => line.StartsWith('+'))} -{lines.Count(line => line.StartsWith('-'))}";
@@ -299,7 +303,7 @@ internal sealed class Answer(bool all)
                     LinkKind.NamedInString => "looks it up by name in",
                     LinkKind.Citation => "cites it in line",
                     LinkKind.Mention => "names it in line",
-                    LinkKind.SharesField => "uses a field that it uses too, in",
+                    LinkKind.SharesField => "uses the same field in",
                     LinkKind.MayName => "may name it in line",
                     LinkKind.OldValue => "may hold its old value in line",
                     _ => "has",

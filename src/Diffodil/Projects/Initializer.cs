@@ -49,7 +49,7 @@ internal static partial class Initializer
         string path = Path.Combine(folder, ProjectFile.FileName);
         if (File.Exists(path))
             throw new UserErrorException(
-                $"{path} exists already. Edit it, or delete it to start again."
+                $"{path} already exists. Edit it, or delete it to start again."
             );
         string[] files = [.. FindFiles(folder)];
         string[] mods = [.. files.Where(file => IsMod(folder, file))];
@@ -113,7 +113,7 @@ internal static partial class Initializer
         try
         {
             var kept = Checker.Keep(project, game);
-            return $"Build: {kept.BuildId} is kept in {kept.Folder}, so the next update can be compared.";
+            return $"Build: {kept.BuildId} is saved in {kept.Folder}. The next update will be compared with it.";
         }
         catch (UserErrorException error)
         {
@@ -145,7 +145,7 @@ internal static partial class Initializer
             return game;
         throw new UserErrorException(
             games.Length == 0
-                ? $"Steam has no Unity game here. Set {Steam.FolderVariable} when Steam is in another place."
+                ? $"Steam has no Unity game here. If Steam is installed elsewhere, set {Steam.FolderVariable} to its folder."
                 : $"Which game is it? Run `diffodil init --game <number>` with one of these:\n{string.Join('\n', games.Select(item => $"  {item.Manifest.AppId}  {item.Manifest.Name}"))}"
         );
     }

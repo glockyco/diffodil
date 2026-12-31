@@ -22,7 +22,7 @@ internal static class Commands
 
     private static readonly Option<bool> All = new("--all")
     {
-        Description = "Show everything. Without it an answer has at most 8,000 characters",
+        Description = "Print everything. Without it, output is limited to 8,000 characters",
     };
 
     private static readonly Option<bool> AsJson = new("--json")
@@ -75,16 +75,16 @@ internal static class Commands
         };
         Option<string?> store = new("--store")
         {
-            Description = "Where to keep the game's builds, when they are already kept somewhere",
+            Description = "The folder with builds of the game, if you already keep some",
         };
         Option<string?> export = new("--export")
         {
             Description =
-                "The path of the data that you extract from a build, with {build} for its number, such as \"exports/{build}/game.sqlite\"",
+                "The path of the data that you export from a build, with {build} in place of its number, such as \"exports/{build}/game.sqlite\"",
         };
         Command command = new(
             "init",
-            "Write diffodil.toml from the mods, texts and exports in this folder, and keep the installed build"
+            "Write diffodil.toml from the mods, texts and exports in this folder, and save the installed build"
         )
         {
             game,
@@ -115,7 +115,7 @@ internal static class Commands
         Option<string?> from = new("--from")
         {
             Description =
-                "The older build: a number, a folder with a build or the whole game, or an Assembly-CSharp.dll. 123=<path> names the build at a path. Default: the last build that was handled completely, or the one before the newest",
+                "The older build: a number, a folder with a build or the whole game, or an Assembly-CSharp.dll. 123=<path> sets the number of the build at a path. Default: the last build whose changes are all handled, or else the one before the newest",
         };
         Option<string?> to = new("--to")
         {
@@ -123,11 +123,12 @@ internal static class Commands
         };
         Option<bool> exitCode = new("--exit-code")
         {
-            Description = "End with exit code 1 when changes are open or a mod no longer fits",
+            Description =
+                "End with exit code 1 if changes are open or a mod no longer matches the game",
         };
         Command command = new(
             "check",
-            "Keep the installed build, compare its code and data with the old one and check your mods"
+            "Save the installed build, compare its code and data with the old one, and check your mods"
         )
         {
             from,
@@ -167,36 +168,35 @@ internal static class Commands
 
     private static readonly Option<bool> Linked = new("--linked")
     {
-        Description = "Every open change that one of your files names",
+        Description = "Open changes that are linked to your files",
     };
 
     private static readonly Option<bool> NotLinked = new("--not-linked")
     {
-        Description = "Every open change that nothing of yours names",
+        Description = "Open changes that are not linked",
     };
 
     private static readonly Option<bool> Problems = new("--problems")
     {
-        Description = "Every open problem in the data",
+        Description = "Possible errors in the exported data",
     };
 
     private static readonly Option<bool> NewFields = new("--new-fields")
     {
-        Description =
-            "New fields that the game's files fill, and which of your mods and citations use them. For an export of the game's data",
+        Description = "New fields that hold game data, and which of your files use them",
     };
 
     private static readonly Option<bool> Empty = new("--empty")
     {
         Description =
-            "Tables and columns without a value in both builds, where an export may have broken long ago",
+            "Tables and columns that are empty in both builds. The export may have a bug there",
     };
 
     private static Command Show()
     {
         Command command = new(
             "show",
-            "Show changes of the last check with their diffs, or how something that didn't change looks"
+            "Show changes of the last check with their diffs. Also shows members and records that did not change"
         )
         {
             Names,
@@ -240,7 +240,7 @@ internal static class Commands
     {
         Argument<string[]> names = new("name")
         {
-            Description = "The changes, named as in the answer of check",
+            Description = "The changes, named as in the output of check",
             Arity = ArgumentArity.ZeroOrMore,
         };
         Option<bool> rest = new("--rest") { Description = "Every change that is still open" };
@@ -251,7 +251,7 @@ internal static class Commands
         };
         Command command = new(
             "done",
-            "Record in diffodil.done.json that changes were handled. When none is open, the next check starts from the new build"
+            "Record in diffodil.done.json that you handled changes. Once all are handled, the next check starts from the new build"
         )
         {
             names,
@@ -280,7 +280,7 @@ internal static class Commands
     {
         Command command = new(
             "keep",
-            "Only keep the installed build, for a schedule. Steam deletes a build's files with the next update"
+            "Save the installed build without comparing it, for example from a scheduled task. Steam deletes its files with the next update"
         );
         command.SetAction(parsed =>
             Guard(() =>

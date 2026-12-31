@@ -49,7 +49,7 @@ export function asDiff(item: Change) {
     .flatMap((line) => {
       const match = /^(.*?): (.*), now (.*)$/.exec(line);
       if (match) return [`-${match[1]}: ${match[2]}`, `+${match[1]}: ${match[3]}`];
-      return [`${item.what === "gone" ? "-" : item.what.startsWith("new") ? "+" : " "}${line}`];
+      return [`${item.what === "removed" ? "-" : item.what.startsWith("new") ? "+" : " "}${line}`];
     })
     .join("\n")
     .replaceAll("`", "");

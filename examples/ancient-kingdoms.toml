@@ -19,7 +19,7 @@ files = [
 ]
 exclude = ["**/tests/**"]
 
-# Compare the exported sessions, exported-data/sessions/<session>. compendium.db numbers many of its rows anew in each build.
+# Compare the exported sessions, exported-data/sessions/<session>. compendium.db gives many of its rows new numbers in each build.
 [[data.ignore]]
 tables = ["manifest", "manifest.files"]
 reason = "Times and checksums of the export."

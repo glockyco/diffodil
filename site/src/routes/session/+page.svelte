@@ -7,21 +7,21 @@
 </script>
 
 <Seo
-  title="A recorded session | Diffodil"
-  description="How a coding agent handled an update of an invented game with Diffodil: its prompt, every command it ran and its answer."
+  title="The agent's session | Diffodil"
+  description="The prompt, every command and the answer of a coding agent that used Diffodil after an update of an invented game."
   path="/session"
 />
 
 <div class="wrap page">
-  <h1>A recorded session</h1>
+  <h1>The agent's session</h1>
   <p class="lead">
-    {session.model} in {session.agent}, {date}, Diffodil {session.version}, {session.seconds} seconds.
-    These are all {steps.length} steps. Long output is cut, and paths of the test computer are
-    shortened.
+    {session.model} fixed the example project in {session.seconds} seconds and {steps.length} steps.
+    Long output is cut and paths are shortened. Nothing else in the recording was changed.
   </p>
-  <h2>The prompt</h2>
+  <p class="quiet">Recorded on {date} with the coding agent {session.agent} and Diffodil {session.version}.</p>
+  <h2>Prompt</h2>
   <blockquote class="sheet">{session.prompt.replaceAll("`", "")}</blockquote>
-  <h2>What the agent did</h2>
+  <h2>Steps</h2>
   <ol>
     {#each steps as step, index}
       <li>
@@ -35,7 +35,7 @@
       </li>
     {/each}
   </ol>
-  <h2>Its answer</h2>
+  <h2>Answer</h2>
   <!-- The text is a recording in this repository. -->
   <div class="sheet answer">{@html marked.parse(answer)}</div>
 </div>

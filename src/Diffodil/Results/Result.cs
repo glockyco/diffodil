@@ -17,7 +17,7 @@ internal enum Area
 /// <summary>One thing that differs between two builds, with everything of ours that depends on it.</summary>
 /// <param name="Name">How commands name it, such as Inventory.Update or items/sword.</param>
 /// <param name="Group">Its type or table.</param>
-/// <param name="What">What happened to it, such as "changed" or "gone".</param>
+/// <param name="What">What happened to it, such as "changed" or "removed".</param>
 /// <param name="Id">Changes when the same thing changes again, so that a handled change can come back.</param>
 /// <param name="Text">The C# diff, or the old and new values.</param>
 internal sealed record Change(

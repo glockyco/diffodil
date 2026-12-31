@@ -61,7 +61,7 @@ internal sealed partial class ReferenceFolder : IAssemblyResolver
                 )
         )
             throw new UserErrorException(
-                $"{folder} is from another build than the installed game. Start the game once, so that MelonLoader makes the assemblies anew."
+                $"{folder} is from another build than the installed game. Start the game once, so that MelonLoader creates new assemblies."
             );
     }
 

@@ -64,7 +64,7 @@ internal sealed class Checker
             && older.Assemblies.SequenceEqual(newer.Assemblies, StringComparer.Ordinal);
         if (older is null)
             _notChecked.Add(
-                $"Code and data, because {store.Folder} has no build before {newer.Label}. Build {newer.Label} is kept, so the next update can be compared."
+                $"Code and data, because {store.Folder} has no build before {newer.Label}. Build {newer.Label} is saved now, and the next update will be compared with it."
             );
         else if (isHandled)
             _notes.Add(
@@ -198,7 +198,7 @@ internal sealed class Checker
         );
         if (found.GeneratedIds.Count > 0)
             _notes.Add(
-                $"These columns hold random IDs that each export makes anew. They show as * and were not compared: {string.Join(", ", found.GeneratedIds)}."
+                $"These columns hold random IDs that differ in every export. They are shown as * and were not compared: {string.Join(", ", found.GeneratedIds)}."
             );
         _changes.AddRange(DataChangeList.Create(found, names => TextNames.Find(_project, names)));
         _empty = found.NeverFilled;

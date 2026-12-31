@@ -148,7 +148,7 @@ public sealed class CommandTests : IDisposable
         Assert.Contains("docs/**/*.md (1 files, 1 mention", answer, StringComparison.Ordinal);
         Assert.True(File.Exists(_folder.At("builds", "100", "Assembly-CSharp.dll")));
         // It never replaces a file that somebody may have edited.
-        Assert.Contains("exists already", Expect(2, "init"), StringComparison.Ordinal);
+        Assert.Contains("already exists", Expect(2, "init"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -192,7 +192,7 @@ public sealed class CommandTests : IDisposable
             StringComparison.Ordinal
         );
         Assert.Contains(
-            "PriceTag.dll no longer fits, 1 problem:\n    hook PricePatch.Postfix: Shop.Price gives nothing for System.Int32 coins",
+            "PriceTag.dll no longer matches the game, 1 problem:\n    hook PricePatch.Postfix: Shop.Price has no parameter named coins",
             answer,
             StringComparison.Ordinal
         );
@@ -384,7 +384,7 @@ public sealed class CommandTests : IDisposable
             "public class Shop { }"
         );
         Assert.Contains(
-            "PriceTag.dll no longer fits",
+            "PriceTag.dll no longer matches the game",
             Expect(0, "check"),
             StringComparison.Ordinal
         );

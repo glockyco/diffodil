@@ -135,9 +135,9 @@ public sealed class ModCheckTests : IDisposable
         );
         Assert.Equal(
             [
-                "hook Patch: Boss.Enrage gives nothing for System.String ___gone",
-                "hook Patch: Boss.Enrage gives nothing for System.String mood",
-                "hook Wrong.Prefix: Npc.Greet gives System.String for System.Int32 who",
+                "hook Patch: Boss has no field named gone",
+                "hook Patch: Boss.Enrage has no parameter named mood",
+                "hook Wrong.Prefix: takes who as System.Int32, but Npc.Greet passes System.String",
             ],
             result.Problems
         );

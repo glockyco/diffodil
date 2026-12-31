@@ -75,7 +75,7 @@ internal sealed class DataChangeList
                 yield return New(
                     table.Name,
                     record.Record,
-                    "gone",
+                    "removed",
                     Values(record),
                     NamesOfGone(table, record)
                 );

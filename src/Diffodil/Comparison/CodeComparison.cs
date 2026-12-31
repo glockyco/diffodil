@@ -120,7 +120,7 @@ internal static class CodeComparison
                     change.Kind switch
                     {
                         ChangeKind.Added => "new",
-                        ChangeKind.Removed => "gone",
+                        ChangeKind.Removed => "removed",
                         _ when !change.BodyChanged => "declaration changed",
                         _ => isNative ? "possibly changed" : "changed",
                     }

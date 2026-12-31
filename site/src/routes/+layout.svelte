@@ -4,7 +4,7 @@
   let { children } = $props();
 
   const links = [
-    { href: "/sample", text: "Sample" },
+    { href: "/sample", text: "Example" },
     { href: "/guide", text: "Guide" },
     { href: "https://github.com/glockyco/diffodil", text: "GitHub" },
   ];
@@ -41,10 +41,10 @@
 <main id="main">{@render children()}</main>
 <footer class="wrap quiet">
   <p>
-    Diffodil is free and open source under the MIT license. Made by
+    Free and open source under the MIT license, by
     <a href="https://glockyco.com">glockyco</a>.
   </p>
-  <p>Are you an agent? Read <a href="/llms.txt">/llms.txt</a>.</p>
+  <p>For coding agents: <a href="/llms.txt">llms.txt</a></p>
 </footer>
 
 <style>

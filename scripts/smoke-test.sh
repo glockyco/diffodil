@@ -23,7 +23,7 @@ expect "Data: exports/{build}." "$binary" init --store ../builds
 expect "No problem: PriceBoard.dll, SalesLog.dll." "$binary" check
 "$sample/build.sh" "$folder" 200
 expect "15 open changes, 8 linked" "$binary" check
-expect "SalesLog.dll no longer fits" "$binary" check
+expect "SalesLog.dll no longer matches the game" "$binary" check
 expect '+		Labels.Add(bulb.Price.ToString("N0"));' "$binary" show Stall.Refresh
 expect "price: 4800" "$binary" show "Black Tulip"
 expect "Every change up to build 200 is handled" "$binary" "done" --rest --note "Smoke test"

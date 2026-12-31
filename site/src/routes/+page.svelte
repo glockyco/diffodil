@@ -10,130 +10,127 @@
 </script>
 
 <Seo
-  title="Diffodil: see what a game update breaks in your mod, wiki or database"
-  description="A command-line tool for coding agents. After a Unity game updates, it shows what changed and which of your mods, docs and wiki pages that affects."
+  title="Diffodil: find out what a game update broke in your mods and wiki"
+  description="A command-line tool for coding agents. After an update of a Unity game, it lists what changed and which of your mods, docs and wiki pages that affects."
   path="/"
 />
 
 <div class="hero wrap">
   <div class="words">
-    <h1>Your game updated. Your agent finds what broke.</h1>
+    <h1>Find out what a game update broke in your mods and wiki</h1>
     <p class="lead">
-      Diffodil compares two builds of a Unity game and shows your coding agent which of your mods,
-      docs and wiki pages are out of date. It only reads the game's files and never
-      changes them.
+      Diffodil is a command-line tool for coding agents. After an update of a Unity game, it compares the new version with the old one and lists what changed and which of your mods, docs and wiki pages depend on it. Your agent can then fix what is out of date.
     </p>
     <div class="setup">
-      <p><strong>Tell your agent this in your project's folder:</strong></p>
+      <p><strong>To set it up, open your project in your coding agent and paste this:</strong></p>
       <Copy text={setup} label="the prompt" />
       <p class="quiet">
-        Works with any agent that can run commands. Or <a href="#install">install it yourself</a>.
+        Do this before the next update. Steam deletes the old version of the game, and Diffodil needs a
+        copy of it to compare with. You can also <a href="#install">install it yourself</a>.
       </p>
     </div>
   </div>
-  <figure class="sheet">
-    <Flower />
-    <figcaption>
-      <strong>{sample.game}</strong>
-      <span>build {sample.old} to {sample.new}</span>
-      <span>{sample.changes.length} changes found</span>
-      <span><span class="yours">yellow</span> is always yours</span>
-    </figcaption>
-  </figure>
+  <div class="flower"><Flower /></div>
 </div>
 
 <section class="wrap demo">
-  <h2>One sentence, seven files repaired</h2>
+  <h2>Example: an update of Bulb &amp; Barrow</h2>
   <p class="lead">
-    We updated Bulb &amp; Barrow, a small game invented for this test, and gave an agent one
-    sentence: “{sample.session.prompt.replaceAll("`", "")}” Here are three of its repairs.
+    Bulb &amp; Barrow is a small game invented for this example. Its project has two mods, docs and a
+    wiki. After an update of the game, {sample.session.model} got this prompt: "{sample.session.prompt.replaceAll("`", "")}"
+    It fixed all seven outdated files in {sample.session.seconds} seconds. These are three of them.
   </p>
   <Record
     name="Stall.Sell"
     path="mods/SalesLog/SalesLog.cs"
-    line="The mod asks for a parameter that no longer exists, so its patch fails."
+    line="The mod's patch asks for the parameter `count`, which is now called `amount`."
   />
   <Record
     name="Garden.Water"
     path="docs/watering.md"
-    line="The page tells players to water three times a day. Now only the first time counts."
+    line="The page says that watering three times a day helps. Now only the first time counts."
   />
-  <Record name="bulbs/king_alfred" path="wiki/King Alfred.md" line="The table shows the old price." />
+  <Record name="bulbs/king_alfred" path="wiki/King Alfred.md" line="The table in the wiki shows the old price." />
   <p>
-    {sample.session.model} needed {sample.session.seconds} seconds. It repaired all seven files that
-    were out of date, and left <span class="yours">docs/stall.md</span> alone: the page names a method
-    that changed, but what it says is still true. It also wrote down why each of the
-    {sample.changes.length} changes needed work or not.
+    The page <span class="yours">docs/stall.md</span> also names a method that changed. The agent left
+    it as it was, because the text is still correct.
   </p>
   <p class="more">
     <a href="/sample">See all {sample.changes.length} changes</a>
-    <a href="/session">Read the whole session</a>
+    <a href="/session">Read the agent's session</a>
   </p>
 </section>
 
 <section class="wrap how">
-  <h2>How an update goes</h2>
+  <h2>How to use it</h2>
   <ol>
     <li>
-      <h3>Keep the old build</h3>
+      <h3>Before an update</h3>
       <p>
-        Steam deletes the old files when a game updates. <code>diffodil init</code> keeps a copy of the
-        code, and every later check keeps the build it sees. Set it up before the next update.
+        Run <code>diffodil init</code> once, or let your agent do it. It writes the settings
+        file <code>diffodil.toml</code> and saves a copy of the game's code.
       </p>
     </li>
     <li>
-      <h3>Check</h3>
+      <h3>After an update</h3>
       <p>
-        <code>diffodil check</code> lists mods that no longer fit, then changes that your files
-        depend on, then all others. The answer is short, so the agent can read all of it.
+        Tell your agent that the game was updated, and to run <code>diffodil check</code> and fix what
+        it affects.
       </p>
     </li>
     <li>
-      <h3>Look closer</h3>
+      <h3>While the agent works</h3>
       <p>
-        <code>diffodil show</code> gives the C# or the values before and after, also for something that
-        did not change.
+        It gets a list with broken mods first, then changes that are linked to your files, then all others.
+        For each change it can read the old and new code.
       </p>
     </li>
     <li>
-      <h3>Write it down</h3>
+      <h3>When it is done</h3>
       <p>
-        <code>diffodil done</code> records what was handled and why. You read these notes, and
-        another session continues where this one stopped.
+        Read <code>diffodil.done.json</code>. It says for each change what the agent did, or why
+        nothing had to be done.
       </p>
     </li>
   </ol>
 </section>
 
 <section class="wrap limits">
-  <h2>What it can compare</h2>
+  <h2>Supported games</h2>
+  <p>
+    Diffodil works with Unity games that you installed through Steam. Developers build Unity games in one of two ways, Mono or IL2CPP, and Diffodil can show more for Mono. If the game's folder contains <code>GameAssembly.dll</code>, the game uses IL2CPP. Otherwise it uses Mono.
+  </p>
   <div class="scroll sheet">
     <table>
       <thead>
-        <tr><th scope="col">Your game</th><th scope="col">Code</th><th scope="col">Mods</th></tr>
+        <tr><th scope="col">Game</th><th scope="col">Changes in the code</th><th scope="col">Your mods</th></tr>
       </thead>
       <tbody>
         <tr>
-          <th scope="row">Unity with Mono</th>
-          <td data-label="Code">Every change, with the C# before and after</td>
-          <td data-label="Mods">Checks that they still fit</td>
+          <th scope="row">Mono</th>
+          <td data-label="Changes in the code">Every change, with the old and new C#</td>
+          <td data-label="Your mods">Finds patches and calls that no longer match the game</td>
         </tr>
         <tr>
-          <th scope="row">Unity with IL2CPP</th>
-          <td data-label="Code">
-            Methods that possibly changed, without C#. About half of them really did. Games with a
-            metadata version above 106 can't be compared yet.
+          <th scope="row">IL2CPP</th>
+          <td data-label="Changes in the code">
+            A list of methods that may have changed, without C#. In tests with one game, about half of
+            the listed methods had changed. If the game's metadata version is above 106, only your mods can
+            be checked.
           </td>
-          <td data-label="Mods">Checks that they still fit, after you started the game once</td>
+          <td data-label="Your mods">
+            Finds the same, once you have started the updated game with its mod loader, such as MelonLoader
+            or BepInEx
+          </td>
         </tr>
       </tbody>
     </table>
   </div>
   <p>
-    It also compares data that you extract from the game, as SQLite files or folders of JSON files.
-    For Mono games it lists new fields in the code that an export may have to read.
-    A change on a game's server is in no file, so no tool can see it there.
-    <a href="/guide#limits">All limits</a>
+    If your project exports data from the game into SQLite or JSON files, Diffodil compares that data
+    too. For Mono games, it also lists new fields that your export may be missing. It can't see
+    changes that the developers make only on their servers.
+    <a href="/guide#limits">Read about all limits</a>
   </p>
 </section>
 
@@ -141,21 +138,20 @@
   <h2>Install it yourself</h2>
   <div class="ways">
     <div>
-      <h3>macOS (Apple silicon) and Linux</h3>
+      <h3>macOS (Apple silicon) and Linux (x64)</h3>
       <Copy text="curl -fsSL https://diffodil.glockyco.com/install.sh | sh" label="the command for macOS and Linux" />
     </div>
     <div>
-      <h3>Windows</h3>
+      <h3>Windows (x64), in PowerShell</h3>
       <Copy text="irm https://diffodil.glockyco.com/install.ps1 | iex" label="the command for Windows" />
     </div>
     <div>
-      <h3>With the .NET 10 SDK</h3>
+      <h3>Other systems, with the .NET 10 SDK</h3>
       <Copy text="dotnet tool install --global Diffodil" label="the command for .NET" />
     </div>
   </div>
   <p>
-    Then run <code>diffodil init</code> in your project's folder. The scripts put one program into a
-    folder of your user account and need no administrator rights.
+    The scripts install Diffodil for your user account only and need no administrator rights. After that, build your mods and run <code>diffodil init</code> in your project's folder. Diffodil creates a folder named <code>.diffodil</code> there. Don't publish it, because it contains code of the game.
   </p>
 </section>
 
@@ -181,21 +177,8 @@
     gap: 0.6rem;
     margin-top: 0.6rem;
   }
-  figure {
-    margin: 0;
-    padding: 1.2rem 1.5rem 0;
-    box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 12px 32px -18px rgb(0 0 0 / 35%);
-    rotate: 1.2deg;
-  }
-  figcaption {
-    display: grid;
-    width: 13rem;
-    margin: -3.2rem -0.6rem 1rem auto;
-    position: relative;
-    padding: 0.7rem 0.9rem;
-    border: 1px solid var(--line);
-    background: var(--sheet);
-    font: 0.88rem/1.5 var(--serif);
+  .flower {
+    border-bottom: 1px solid var(--ink);
   }
   .demo,
   .limits,
@@ -278,8 +261,8 @@
     .hero {
       grid-template-columns: minmax(0, 1fr);
     }
-    figure {
-      width: min(17rem, 80%);
+    .flower {
+      width: min(14rem, 65%);
       margin-inline: auto;
     }
   }
