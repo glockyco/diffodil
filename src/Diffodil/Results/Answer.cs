@@ -61,7 +61,7 @@ internal sealed class Answer(bool all)
         ];
         string game = result.Game is null ? "" : $"{result.Game}, ";
         Add(
-            result.Old is null
+            result.Old is null || result.Old == result.New
                 ? $"{game}build {result.New}."
                 : $"{game}build {result.Old} to {result.New}: {Count(open.Length, "open change")}, {linked.Length} linked to your files, {result.Changes.Count - open.Length} handled."
         );
