@@ -38,6 +38,9 @@ internal sealed record Member(MemberKey Key, string Declaration, string Body)
 
     public IEnumerable<string> Names => Aliases.Prepend(Key.Name);
 
+    /// <summary>The fields that its code uses, as Type.Field. Empty for an IL2CPP build.</summary>
+    public IReadOnlyList<string> Fields { get; init; } = [];
+
     /// <summary>Everything that decides whether it changed, as one text.</summary>
     public string Digest =>
         string.Join(

@@ -129,6 +129,7 @@ and rows that refer to it count as unchanged.
 - Steam deletes the old files with an update. The first check has nothing to compare with, unless
   you kept a build yourself.
 - The compiler copies constants and enum numbers into a mod, so a mod that uses one has no link.
-- A single word such as "Fishing" doesn't link a text to a record of that name.
+- "uses a field that it uses too", "may name it" and "may hold its old value" are guesses. They
+  count only fields that few methods use, and words and numbers that stand in at most three lines.
 - A change on a game's server is in no file.
 - A field that the export never read is missing in both builds, and no answer mentions it.

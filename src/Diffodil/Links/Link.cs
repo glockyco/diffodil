@@ -15,10 +15,34 @@ internal enum LinkKind
     Citation,
     Mention,
     UsesType,
+
+    /// <summary>A mod uses a field that a changed method also uses.</summary>
+    SharesField,
+
+    /// <summary>A text has a single rare word that is the record's name.</summary>
+    MayName,
+
+    /// <summary>A text has a rare number that was the old value.</summary>
+    OldValue,
 }
 
 /// <summary>A place of ours that depends on a member of the game.</summary>
-internal sealed record Place(LinkKind Kind, string Source, string Where);
+internal sealed record Place(LinkKind Kind, string Source, string Where)
+{
+    /// <summary>Whether it only may depend on it.</summary>
+    [JsonIgnore]
+    public bool IsWeak => Kind >= LinkKind.SharesField;
+
+    /// <summary>The places without the guesses about files that surely depend on it.</summary>
+    public static IEnumerable<Place> WithoutNeedlessGuesses(IReadOnlyCollection<Place> places)
+    {
+        var sure = places
+            .Where(place => !place.IsWeak)
+            .Select(place => place.Source)
+            .ToHashSet(StringComparer.Ordinal);
+        return places.Where(place => !place.IsWeak || !sure.Contains(place.Source));
+    }
+}
 
 /// <summary>A link to a member, or to a whole type when it names no member.</summary>
 /// <param name="Type">The full name of the game's type.</param>

@@ -166,6 +166,28 @@ public sealed class CodeComparisonTests : IDisposable
     }
 
     [Fact]
+    public void LinksAModThatReadsWhatAChangedMethodWrites()
+    {
+        static string Shop(int factor) =>
+            $"public class Shop {{ public int Tag; public int Busy; public void Label() {{ Tag = {factor}; Busy = {factor}; }} "
+            + string.Concat(Enumerable.Range(0, 9).Select(index => $"int Use{index}() => Busy; "))
+            + "}";
+        Compile("1", Shop(1));
+        Compile("2", Shop(2));
+        _folder.Compile(
+            "mods",
+            "Mod",
+            "class Reader { int Read(Shop shop) => shop.Tag; int Other(Shop shop) => shop.Busy; }",
+            _folder.At("builds", "1", "Assembly-CSharp.dll")
+        );
+        // Ten methods use Busy, so it says nothing.
+        Assert.Equal(
+            ["SharesField Mod.dll Reader.Read through Shop.Tag"],
+            Places(Run("""mods = { files = ["mods/*.dll"] }"""), "Shop.Label")
+        );
+    }
+
+    [Fact]
     public void ReadsStructuredFilesAndTheUsesOfTheirEntries()
     {
         _folder.Write(

@@ -25,13 +25,10 @@ internal sealed class DataChangeList
         var names = changes
             .Tables.SelectMany(table =>
                 table
-                    .Changed.SelectMany(item => item.Record.Subjects)
-                    // A row that only connects records can go while the records stay.
-                    .Concat(
-                        table.Key.Count == 1
-                            ? table.Gone.SelectMany(item => item.Record.Subjects)
-                            : []
+                    .Changed.SelectMany(item =>
+                        item.Record.Subjects.Concat(OldNumbers(item.Fields))
                     )
+                    .Concat(table.Gone.SelectMany(item => NamesOfGone(table, item)))
             )
             .Concat(changes.Renames.SelectMany(OldNames))
             .ToHashSet(StringComparer.Ordinal);
@@ -80,7 +77,7 @@ internal sealed class DataChangeList
                     record.Record,
                     "gone",
                     Values(record),
-                    table.Key.Count == 1 ? record.Record.Subjects : []
+                    NamesOfGone(table, record)
                 );
         }
 
@@ -109,7 +106,11 @@ internal sealed class DataChangeList
                     )
                     .OfType<string>()
             ),
-            [.. record.Record.Subjects, .. rename is null ? [] : OldNames(rename)]
+            [
+                .. record.Record.Subjects,
+                .. rename is null ? [] : OldNames(rename),
+                .. OldNumbers(record.Fields),
+            ]
         );
 
     private Change New(
@@ -124,10 +125,12 @@ internal sealed class DataChangeList
             Title = record.Key is null ? null : DataText.Line(record.Name),
             Places =
             [
-                .. names
-                    .Distinct(StringComparer.Ordinal)
-                    .SelectMany(name => _places[name])
-                    .Distinct(),
+                .. Place.WithoutNeedlessGuesses([
+                    .. names
+                        .Distinct(StringComparer.Ordinal)
+                        .SelectMany(name => _places[name])
+                        .Distinct(),
+                ]),
             ],
         };
 
@@ -145,6 +148,13 @@ internal sealed class DataChangeList
             text
         );
     }
+
+    /// <summary>What our texts may hold of a record that is gone. A row that only connects records can go while they stay.</summary>
+    private static IReadOnlyList<string> NamesOfGone(TableChange table, LoneRecord record) =>
+        table.Key.Count == 1 ? [.. record.Record.Subjects, .. OldNumbers(record.Fields)] : [];
+
+    private static IEnumerable<string> OldNumbers(IReadOnlyList<FieldChange> fields) =>
+        fields.Select(field => field.Old).OfType<double>().SelectMany(TextNames.Written);
 
     private static string Table(string where)
     {

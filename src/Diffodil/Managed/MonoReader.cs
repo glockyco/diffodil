@@ -67,6 +67,16 @@ internal sealed class MonoReader : IDisposable
 
     private const string TextOperand = "ldstr \"";
 
+    private static readonly string[] FieldOperands =
+    [
+        "ldfld ",
+        "ldflda ",
+        "stfld ",
+        "ldsfld ",
+        "ldsflda ",
+        "stsfld ",
+    ];
+
     private sealed record Entry(MemberKey Key, string Declaration, List<string> Body)
     {
         public int Token { get; init; }
@@ -81,6 +91,20 @@ internal sealed class MonoReader : IDisposable
                 [
                     .. Body.Where(line => line.StartsWith(TextOperand, StringComparison.Ordinal))
                         .Select(line => line[TextOperand.Length..^1]),
+                ],
+                Fields =
+                [
+                    .. Body.Where(line =>
+                            FieldOperands.Any(code =>
+                                line.StartsWith(code, StringComparison.Ordinal)
+                            ) && line.Contains("::", StringComparison.Ordinal)
+                        )
+                        .Select(line =>
+                            line[(line.IndexOf(' ') + 1)..]
+                                .Replace("::", ".", StringComparison.Ordinal)
+                                .Replace('/', '.')
+                        )
+                        .Distinct(StringComparer.Ordinal),
                 ],
                 Assembly = assembly,
             };

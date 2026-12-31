@@ -30,6 +30,9 @@ internal sealed record Change(
     string Text
 )
 {
+    /// <summary>Our files that depend on it, sure ones first.</summary>
+    public IReadOnlyList<Place> Places { get; init; } = [.. Place.WithoutNeedlessGuesses(Places)];
+
     /// <summary>The name that players know, when it differs from the key.</summary>
     public string? Title { get; init; }
 

@@ -397,12 +397,39 @@ public sealed class DataComparisonTests : IDisposable
             """text = { files = ["docs/*.md"] }"""
         );
         Assert.Equal(
-            ["items/item:3 docs/guide.md:1", "items/item:7 docs/guide.md:3"],
+            [
+                "items/item:3 docs/guide.md:1",
+                "items/item:6 docs/guide.md:2",
+                "items/item:7 docs/guide.md:3",
+            ],
             _changes
                 .SelectMany(change =>
                     change.Places.Select(place => $"{change.Name} {place.Source}:{place.Where}")
                 )
                 .Order(StringComparer.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void LinksRareWordsAndOldNumbersAsGuesses()
+    {
+        const string Old =
+            "UPDATE items SET name = 'Dreg', damage = 835.8672 WHERE id = 'item:3'; UPDATE items SET name = 'Common' WHERE id = 'item:4';";
+        _folder.Database("1.db", Game + Old);
+        _folder.Write(
+            "docs/guide.md",
+            "Dreg hits for 835.87.\nNot 1835.87 or Dregs.\nCommon\nCommon\nCommon\nCommon\n"
+        );
+        Run(
+            Old
+                + "UPDATE items SET name = 'Thane', damage = 9 WHERE id = 'item:3'; UPDATE items SET damage = 9 WHERE id = 'item:4';",
+            """text = { files = ["docs/*.md"] }"""
+        );
+        Assert.Equal(
+            ["items/item:3 MayName 1", "items/item:3 OldValue 1 (835.87)"],
+            _changes.SelectMany(change =>
+                change.Places.Select(place => $"{change.Name} {place.Kind} {place.Where}")
+            )
         );
     }
 

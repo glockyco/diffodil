@@ -50,7 +50,11 @@ internal sealed class Answer(bool all)
     {
         Change[] open = [.. result.Changes.Where(change => change.IsOpen)];
         Change[] problems = [.. open.Where(change => change.IsProblem)];
-        Change[] linked = [.. open.Where(change => change is { IsLinked: true, IsProblem: false })];
+        Change[] linked =
+        [
+            .. open.Where(change => change is { IsLinked: true, IsProblem: false })
+                .OrderBy(change => change.Places.All(place => place.IsWeak)),
+        ];
         Change[] others =
         [
             .. open.Where(change => change is { IsLinked: false, IsProblem: false }),
@@ -246,6 +250,9 @@ internal sealed class Answer(bool all)
                     LinkKind.NamedInString => "looks it up by name in",
                     LinkKind.Citation => "cites it in line",
                     LinkKind.Mention => "names it in line",
+                    LinkKind.SharesField => "uses a field that it uses too, in",
+                    LinkKind.MayName => "may name it in line",
+                    LinkKind.OldValue => "may hold its old value in line",
                     _ => "has",
                 };
                 return $"{group.Key.Source} {verb} {Some(where, most)}".TrimEnd();

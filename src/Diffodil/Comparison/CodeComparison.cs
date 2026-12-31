@@ -43,7 +43,14 @@ internal static class CodeComparison
         var links = LinkReader.Read(project, before, after, gameAssemblies);
         var source = older.IsNative ? null : new SourceDiff(references);
         return new CodeResult(
-            [.. ChangeGroup.Create(changes, links.Links).Select(group => ToChange(group, source))],
+            [
+                .. ChangeGroup
+                    .Create(
+                        changes,
+                        [.. links.Links, .. FieldLinks.Read(changes, links.Links, after)]
+                    )
+                    .Select(group => ToChange(group, source)),
+            ],
             [.. links.Dead.Select(dead => dead.Message)],
             notes
         );
