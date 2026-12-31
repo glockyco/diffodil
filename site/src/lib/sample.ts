@@ -17,6 +17,9 @@ export interface Change {
 
 export const sample = data as unknown as Omit<typeof data, "changes"> & { changes: Change[] };
 
+/** How long the session took, in words. */
+export const duration = `about ${Math.round(sample.session.seconds / 60)} minutes`;
+
 export const change = (name: string) => sample.changes.find((item) => item.name === name)!;
 export const fix = (path: string) => sample.files.find((item) => item.path === path)!;
 

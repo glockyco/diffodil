@@ -3,7 +3,7 @@
   import Flower from "#lib/components/Flower.svelte";
   import Record from "#lib/components/Record.svelte";
   import Seo from "#lib/components/Seo.svelte";
-  import { sample } from "#lib/sample.js";
+  import { duration, sample } from "#lib/sample.js";
 
   const setup =
     "Read https://diffodil.glockyco.com/get-started.md and set up Diffodil in this repository.";
@@ -43,7 +43,7 @@
   </p>
   <blockquote class="sheet">{sample.session.prompt.replaceAll("`", "")}</blockquote>
   <p>
-    It fixed all seven outdated files in {sample.session.seconds} seconds. Three of them are below. There is also a list of <a href="/sample">all {sample.changes.length} changes in the game</a> and a recording of <a href="/session">the whole session</a>.
+    It fixed all seven outdated files in {duration}. Three of them are below. There is also a list of <a href="/sample">all {sample.changes.length} changes in the game</a> and a recording of <a href="/session">the whole session</a>.
   </p>
   <Record name="Stall.Sell" path="mods/SalesLog/SalesLog.cs" title="A broken patch in a mod">
     The parameter <code>count</code> was renamed to <code>amount</code>, and Harmony patches only work

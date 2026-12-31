@@ -1,7 +1,7 @@
 <script lang="ts">
   import { marked } from "marked";
   import Seo from "#lib/components/Seo.svelte";
-  import { sample } from "#lib/sample.js";
+  import { duration, sample } from "#lib/sample.js";
   const { session, steps, answer } = sample;
   const date = new Date(session.date).toLocaleDateString("en-GB", { dateStyle: "long" });
 </script>
@@ -15,7 +15,7 @@
 <div class="wrap page">
   <h1>The whole session</h1>
   <p class="lead">
-    {session.model} needed {session.seconds} seconds to update the mods, docs and wiki of Bulb &amp; Barrow. Long output and some paths are shortened.
+    {session.model} needed {duration} to update the mods, docs and wiki of Bulb &amp; Barrow. Long output and some paths are shortened.
   </p>
   <p class="quiet">Recorded on {date} with {session.agent} and Diffodil {session.version}</p>
   <h2>Prompt</h2>

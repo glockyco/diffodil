@@ -44,7 +44,12 @@ for (const line of (await read("events.jsonl")).trim().split("\n")) {
     steps.push({ tool: event.toolName, input: clean(input), output: "" });
   }
   if (event.type !== "message_end") continue;
-  const text = (event.message.content as Block[])
+  // A message can also be a plain string.
+  const content: Block[] =
+    typeof event.message.content === "string"
+      ? [{ type: "text", text: event.message.content }]
+      : event.message.content;
+  const text = content
     .filter((block) => block.type === "text")
     .map((block) => block.text)
     .join("\n");
