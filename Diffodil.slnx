@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Diffodil/Diffodil.csproj" />
+  <Project Path="tests/Diffodil.Tests/Diffodil.Tests.csproj" />
+</Solution>

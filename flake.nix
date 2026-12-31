@@ -1,5 +1,5 @@
 {
-  description = "Pinned game-changes development environment";
+  description = "Pinned Diffodil development environment";
 
   inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.2605";
 
@@ -36,7 +36,7 @@
               pkgs.typos
             ];
             shellHook = ''
-              export GAME_CHANGES_DEV_SHELL=1
+              export DIFFODIL_DEV_SHELL=1
               export DOTNET_CLI_TELEMETRY_OPTOUT=1
               export DOTNET_NOLOGO=1
             '';

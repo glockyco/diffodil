@@ -1,4 +1,4 @@
-# game-changes
+# Diffodil
 
 A command-line tool for people who maintain mods, wikis or databases for Unity games. After a game
 update it shows what changed in the game's code and in the data you extracted from it, and lists
@@ -13,8 +13,8 @@ Install the .NET 10 SDK, or enter the pinned environment with `nix develop`. The
 from a checkout:
 
 ```bash
-dotnet pack src/GameChanges
-dotnet tool install --global GameChanges --add-source artifacts
+dotnet pack src/Diffodil
+dotnet tool install --global Diffodil --add-source artifacts
 ```
 
 ## Keep a build
@@ -22,7 +22,7 @@ dotnet tool install --global GameChanges --add-source artifacts
 Steam deletes the old code files when it updates a game. Copy them while they are installed:
 
 ```bash
-game-changes keep \
+diffodil keep \
   --game-dir "<Steam>/steamapps/common/Erenshor" \
   --app-manifest "<Steam>/steamapps/appmanifest_2382520.acf" \
   --store ~/Documents/game-builds/erenshor
@@ -43,17 +43,17 @@ game.
 ## Compare two builds
 
 ```bash
-game-changes code \
+diffodil code \
   ~/Documents/game-builds/erenshor/27450925 \
   ~/Documents/game-builds/erenshor/27574246 \
-  --links game-changes.toml \
+  --links diffodil.toml \
   --references "<Steam>/steamapps/common/Erenshor/Erenshor_Data/Managed"
 ```
 
 `--references` names a folder with the game's other assemblies. It only makes the C# in the report
 easier to read.
 
-The report goes to `.game-changes/<old>-<new>/`, or to the folder that you pass with `--out`:
+The report goes to `.diffodil/<old>-<new>/`, or to the folder that you pass with `--out`:
 
 | File          | Content                                                                                                            |
 | ------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -111,17 +111,17 @@ its code in the build.
 ## Compare the extracted data
 
 ```bash
-game-changes data \
+diffodil data \
   variants/main/backups/build-27450925/database/erenshor-main-raw.sqlite \
   variants/main/backups/build-27574246/database/erenshor-main-raw.sqlite \
-  --links game-changes.toml
+  --links diffodil.toml
 ```
 
 Each build is a SQLite database or a folder of JSON files. Compare what you extracted before your
 own code processes it, or changes in that code show up as changes in the game. Keep the data of the
 old build, because an update can't be compared without it.
 
-The report goes to `.game-changes/data-<old>-<new>/`, or to the folder that you pass with `--out`.
+The report goes to `.diffodil/data-<old>-<new>/`, or to the folder that you pass with `--out`.
 `report.md` starts with what needs a look and then lists the changed records, each with its name and
 with the old and new value of every field. `tables/` has a file for each table with all of its
 changes, and `report.json` has the same for other tools.
@@ -163,7 +163,7 @@ compare its rows.
 ## Check mods
 
 ```bash
-game-changes mods Sprint.dll AdventureGuide.dll \
+diffodil mods Sprint.dll AdventureGuide.dll \
   --references ~/Documents/game-builds/erenshor/27574246 references/game references/lunaris
 ```
 
@@ -241,7 +241,7 @@ more than 2 GB.
 nix develop
 dotnet tool restore
 lefthook install
-dotnet test GameChanges.slnx
+dotnet test Diffodil.slnx
 ```
 
 The tests compile small classes, so the repository holds no game files. `ControlledEditTests` has 39

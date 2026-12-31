@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Trust only this repository's shell. A foreign Nix shell can resolve a local
 # script without providing the tools that the script invokes.
-if [[ "${GAME_CHANGES_DEV_SHELL:-}" == "1" ]]; then
+if [[ "${DIFFODIL_DEV_SHELL:-}" == "1" ]]; then
   exec "$@"
 fi
 

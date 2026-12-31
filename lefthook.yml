@@ -31,4 +31,4 @@ pre-push:
     dotnet-test:
       run: |
         scripts/run-in-nix.sh dotnet tool restore
-        scripts/run-in-nix.sh dotnet test GameChanges.slnx --nologo -v q
+        scripts/run-in-nix.sh dotnet test Diffodil.slnx --nologo -v q
