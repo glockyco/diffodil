@@ -1,0 +1,15 @@
+# Where the Ancient Kingdoms project names members of the game. Copy it into the project and set root to ".".
+root = "../../ancient-kingdoms-mods"
+
+[mods]
+files = ["mods/*/bin/Release/net6.0/*.dll"]
+
+[text]
+files = [
+  "build-pipeline/**/*.py",
+  "build-pipeline/**/*.sql",
+  "mods/**/*.cs",
+  "website/src/**/*.svelte",
+  "website/src/**/*.ts",
+]
+exclude = ["**/tests/**"]

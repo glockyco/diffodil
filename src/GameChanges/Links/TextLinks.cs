@@ -155,10 +155,10 @@ internal sealed partial class TextLinks
                 .Select(key => new Link(key.Type, key.Name, key.Signature, place));
     }
 
-    [GeneratedRegex(@"[Ss]ources?:\s*server-scripts")]
+    [GeneratedRegex(@"(source|Source)s?:\s*server-scripts", RegexOptions.ExplicitCapture)]
     private static partial Regex CitationStart();
 
-    [GeneratedRegex(@"^\s*(//|\*|#|--|<!--).*\.cs:")]
+    [GeneratedRegex(@"^\s*(//|\*|#|--|<!--).*\.cs:", RegexOptions.ExplicitCapture)]
     private static partial Regex Continuation();
 
     [GeneratedRegex(
