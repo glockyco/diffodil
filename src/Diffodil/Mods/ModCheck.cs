@@ -6,7 +6,6 @@ namespace Diffodil.Mods;
 
 /// <summary>What a check of one mod against one game version found.</summary>
 internal sealed record ModCheckResult(
-    string Mod,
     int References,
     int Hooks,
     IReadOnlyList<string> Problems,
@@ -81,7 +80,6 @@ internal sealed class ModCheck
             int hooks = check.CheckHooks();
             check.CheckStrings();
             return new ModCheckResult(
-                Path.GetFileName(path),
                 members,
                 hooks,
                 [.. check._problems],

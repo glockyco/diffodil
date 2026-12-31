@@ -65,6 +65,22 @@ public sealed class ModCheckTests : IDisposable
     }
 
     [Fact]
+    public void ReportsAFieldWithAnotherType()
+    {
+        // As in a real game, the references also hold .NET, where the search for the field ends.
+        Directory.CreateDirectory(_folder.At("checked"));
+        string runtime = typeof(object).Assembly.Location;
+        File.Copy(runtime, _folder.At("checked", Path.GetFileName(runtime)));
+        Assert.Equal(
+            ["System.Int32 Npc::Level is missing"],
+            Check(
+                "class Use { int A(Npc npc) => npc.Level; }",
+                Game.Replace("int Level", "long Level", StringComparison.Ordinal)
+            ).Problems
+        );
+    }
+
+    [Fact]
     public void ReadsTargetsFromTheMethodInsideAPatchClass()
     {
         const string mod = """

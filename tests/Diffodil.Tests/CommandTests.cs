@@ -177,7 +177,7 @@ public sealed class CommandTests : IDisposable
         string answer = Expect(2, "init");
         Assert.Contains("42  Marsh", answer, StringComparison.Ordinal);
         Assert.Contains("43  Dune", answer, StringComparison.Ordinal);
-        Expect(0, "init", "--game", "marsh");
+        Expect(0, "init", "--game", "marsh", "--store", "../builds");
     }
 
     [Fact]
@@ -297,6 +297,82 @@ public sealed class CommandTests : IDisposable
             Expect(0, "show", "PriceTag.dll"),
             StringComparison.Ordinal
         );
+    }
+
+    [Fact]
+    public void TellsModsWithTheSameFileNameApart()
+    {
+        void Build(string loader, string more) =>
+            _folder.Compile(
+                $"project/mods/Tag/bin/Release/{loader}",
+                "Tag",
+                $"using HarmonyLib; public class Tag {{ public static string Run(Shop shop) => shop.Price(1); }} {more}",
+                Installed,
+                _folder.At("steam/steamapps/common/Marsh/BepInEx/core/0Harmony.dll")
+            );
+        Build("bepinex", "");
+        Build(
+            "lunaris",
+            "[HarmonyPatch(typeof(Shop), \"Price\")] class TagPatch { static void Postfix(int coins) { } }"
+        );
+        _folder.Write(
+            "project/diffodil.toml",
+            "game = { app = 42, store = \"../builds\" }\nmods = { files = [\"mods/**/*.dll\"] }\ntext = { files = [\"docs/*.md\"] }\n"
+        );
+        Assert.Contains(
+            "No problems: PriceTag.dll, bepinex/Tag.dll, lunaris/Tag.dll.",
+            Expect(0, "check"),
+            StringComparison.Ordinal
+        );
+
+        UpdateWithChanges();
+        string answer = Expect(0, "check");
+        Assert.Contains(
+            "    called in bepinex/Tag.dll, lunaris/Tag.dll (Tag.Run)\n",
+            answer,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "    patched in lunaris/Tag.dll (TagPatch.Postfix)\n",
+            answer,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("  lunaris/Tag.dll: 1 problem\n", answer, StringComparison.Ordinal);
+        Assert.Contains("No new problems: bepinex/Tag.dll.", answer, StringComparison.Ordinal);
+        // The file name alone means both.
+        string both = Expect(0, "show", "Tag.dll");
+        Assert.Contains("=== bepinex/Tag.dll: checked", both, StringComparison.Ordinal);
+        Assert.Contains("=== lunaris/Tag.dll: checked", both, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "bepinex/Tag.dll: checked",
+            Expect(0, "show", "lunaris/Tag.dll"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void CountsTheChangesInALine()
+    {
+        Init();
+        Update(
+            "200",
+            Game.Replace("Stock = 3", "Stock = 4", StringComparison.Ordinal)
+                .Replace("\"open\"", "\"opened\"", StringComparison.Ordinal)
+                + "public class Bank { public int Vault; }",
+            Exported
+                + string.Concat(
+                    Enumerable
+                        .Range(0, 6)
+                        .Select(index =>
+                            $"INSERT INTO items VALUES ('n{index}', 'Reed {index}', 1);"
+                        )
+                )
+        );
+        string answer = Expect(0, "check");
+        Assert.Contains("Not linked (9)", answer, StringComparison.Ordinal);
+        Assert.Contains("  Shop (2): ", answer, StringComparison.Ordinal);
+        Assert.Contains("  Bank: new", answer, StringComparison.Ordinal);
+        Assert.Contains("  items (6): 6 new", answer, StringComparison.Ordinal);
     }
 
     [Fact]

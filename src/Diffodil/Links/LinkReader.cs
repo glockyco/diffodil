@@ -1,4 +1,5 @@
 using Diffodil.Comparison;
+using Diffodil.Mods;
 using Diffodil.Projects;
 
 namespace Diffodil.Links;
@@ -16,9 +17,9 @@ internal static class LinkReader
         var texts = file.Text?.Find(file.Root) ?? [];
         List<Link> links = [];
         List<DeadLink> dead = [];
-        foreach (string dll in file.Mods?.Find(file.Root) ?? [])
+        foreach (var (dll, name) in ModNames.Of(file.Mods?.Find(file.Root) ?? []))
             links.AddRange(
-                ModLinks.Read(Path.Combine(file.Root, dll), older, newer, gameAssemblies)
+                ModLinks.Read(Path.Combine(file.Root, dll), name, older, newer, gameAssemblies)
             );
         foreach (
             var result in file

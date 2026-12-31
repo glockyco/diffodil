@@ -239,15 +239,15 @@ internal sealed class Answer(bool all)
         return $"{change.Name}{title} {Size(change)}{text}";
     }
 
-    /// <summary>The changes of one type or table. A table with many shows only how many.</summary>
+    /// <summary>The changes of one type or table, counted when a line has more than one. A table with many shows only how many.</summary>
     private static string Group(IGrouping<string, Change> group)
     {
         Change[] changes = [.. group];
         if (changes[0].Area == Area.Code)
-            return $"  {group.Key}: {string.Join(", ", changes.Select(change => $"{Short(change)} {Size(change)}".TrimStart()))}";
+            return $"  {group.Key}{(changes.Length > 1 ? $" ({changes.Length})" : "")}: {string.Join(", ", changes.Select(change => $"{Short(change)} {Size(change)}".TrimStart()))}";
         return changes.Length <= 5
             ? string.Join('\n', changes.Select(change => $"  {Line(change)}"))
-            : $"  {group.Key}: {string.Join(", ", changes.GroupBy(change => change.What, StringComparer.Ordinal).Select(kind => $"{kind.Count():N0} {kind.Key}"))}";
+            : $"  {group.Key} ({changes.Length:N0}): {string.Join(", ", changes.GroupBy(change => change.What, StringComparer.Ordinal).Select(kind => $"{kind.Count():N0} {kind.Key}"))}";
     }
 
     private static string Short(Change change) =>
@@ -319,13 +319,20 @@ internal sealed class Answer(bool all)
                         or LinkKind.Mention
                         or LinkKind.MayName
                         or LinkKind.OldValue;
-                return $"{how} in {group.Key.Source}"
-                    + (
-                        place.Length == 0 ? ""
-                        : isLine ? $":{place}"
-                        : $" ({place})"
-                    );
-            });
+                return (
+                    How: how,
+                    Source: group.Key.Source,
+                    Where: place.Length == 0 ? ""
+                    : isLine ? $":{place}"
+                    : $" ({place})",
+                    IsLine: isLine
+                );
+            })
+            // A mod for two loaders has the same methods twice, which need one line.
+            .GroupBy(place => (place.How, place.Where, File: place.IsLine ? place.Source : ""))
+            .Select(group =>
+                $"{group.Key.How} in {string.Join(", ", group.Select(place => place.Source))}{group.Key.Where}"
+            );
 
     private static string Some(IEnumerable<string> items, int most)
     {

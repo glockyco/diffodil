@@ -28,6 +28,7 @@ internal sealed class ModLinks
 
     public static IReadOnlyCollection<Link> Read(
         string path,
+        string name,
         MemberCatalog older,
         MemberCatalog newer,
         IReadOnlyList<string> gameAssemblies
@@ -46,7 +47,7 @@ internal sealed class ModLinks
 
         using (module)
         {
-            ModLinks reader = new(Path.GetFileName(path), older, newer, gameAssemblies);
+            ModLinks reader = new(name, older, newer, gameAssemblies);
             reader.ReadCode(module);
             reader.ReadStrings(module);
             reader.ReadHooks(module);

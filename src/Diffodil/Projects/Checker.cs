@@ -232,23 +232,24 @@ internal sealed class Checker
 
     private void CheckMods(BuildFolder? older, BuildFolder newer)
     {
-        string[] mods =
+        (string Path, string Name)[] mods =
         [
-            .. (_project.Mods?.Find(_project.Root) ?? [])
-                .Select(mod => Path.Combine(_project.Root, mod))
-                .Where(ModCheck.UsesGame),
+            .. ModNames
+                .Of(_project.Mods?.Find(_project.Root) ?? [])
+                .Select(mod => (Path: Path.Combine(_project.Root, mod.File), mod.Name))
+                .Where(mod => ModCheck.UsesGame(mod.Path)),
         ];
         if (mods.Length == 0)
             return;
         using var after = References(newer);
         using var before = older is null || RunsNative(older) ? null : References(older);
-        foreach (string mod in mods)
+        foreach (var (mod, name) in mods)
         {
             var result = ModCheck.Run(mod, after);
             var known = before is null ? [] : ModCheck.Run(mod, before).Problems;
             _mods.Add(
                 new ModOutcome(
-                    result.Mod,
+                    name,
                     result.References,
                     result.Hooks,
                     [.. result.Problems.Except(known, StringComparer.Ordinal)],

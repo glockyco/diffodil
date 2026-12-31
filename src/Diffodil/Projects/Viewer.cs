@@ -91,15 +91,21 @@ internal static class Viewer
         return meanings.Select(Where).FirstOrDefault(found => found.Count > 0) ?? [];
     }
 
-    /// <summary>What the check of a mod found, or null when the name is no mod.</summary>
+    /// <summary>What the check of a mod found, or null when the name is no mod. A file name can mean several.</summary>
     public static string? Mod(Result result, string name)
     {
-        var mod = result.Mods.FirstOrDefault(mod =>
-            mod.Mod.Equals(name, StringComparison.OrdinalIgnoreCase)
-        );
-        if (mod is null)
-            return null;
-        return string.Join(
+        ModOutcome[] mods =
+        [
+            .. result.Mods.Where(mod =>
+                mod.Mod.Equals(name, StringComparison.OrdinalIgnoreCase)
+                || Path.GetFileName(mod.Mod).Equals(name, StringComparison.OrdinalIgnoreCase)
+            ),
+        ];
+        return mods.Length == 0 ? null : string.Join('\n', mods.Select(mod => Mod(result, mod)));
+    }
+
+    private static string Mod(Result result, ModOutcome mod) =>
+        string.Join(
             '\n',
             [
                 $"=== {mod.Mod}: checked in build {result.New} (references: {mod.References}, patches: {mod.Hooks})",
@@ -108,7 +114,6 @@ internal static class Viewer
                 .. mod.CannotCheck.Select(item => $"can't be checked: {item}"),
             ]
         );
-    }
 
     /// <summary>A member or record that is the same in both builds, or null when the new build has none of this name.</summary>
     public static string? Unchanged(Result result, ProjectFile project, string name) =>
