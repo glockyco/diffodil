@@ -1,6 +1,7 @@
 # Where the Erenshor project names members of the game. Copy it into the project and set root to ".".
-root = "../../erenshor-vault-closed"
+root = "../../erenshor-data-mining"
 
+# The comparison of code reads the release builds of the mods, so build them first.
 [mods]
 files = ["src/mods/*/bin/Release/netstandard2.1/*/*.dll"]
 
