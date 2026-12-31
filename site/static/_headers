@@ -1,0 +1,5 @@
+# Without a type, a browser downloads the script instead of showing it.
+/install.ps1
+  Content-Type: text/plain; charset=utf-8
+/install.sh
+  Content-Type: text/plain; charset=utf-8
