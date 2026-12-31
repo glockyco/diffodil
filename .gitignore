@@ -1,0 +1,7 @@
+.direnv/
+bin/
+obj/
+/artifacts/
+
+# Reports hold decompiled game code.
+.game-changes/

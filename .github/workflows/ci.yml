@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Run the pre-push gate
+        run: nix develop --command lefthook run pre-push --force
+
+  # Checks the release-age gates that Renovate cannot.
+  renovate-policy:
+    uses: glockyco/renovate-config/.github/workflows/consumer.yml@edc8ab85eaab51b5dce98dcbbcf8851dc10b06e4 # v1.0.1
+
+  ci-success:
+    name: CI Success
+    if: always()
+    needs: [check, renovate-policy]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every check
+        env:
+          RESULT: ${{ needs.check.result }}
+          POLICY_RESULT: ${{ needs.renovate-policy.result }}
+        run: test "$RESULT" = success && test "$POLICY_RESULT" = success

@@ -1,0 +1,2 @@
+[files]
+extend-exclude = ["**/*.lock", "**/bin/", "**/obj/", "commitlint.config.js"]

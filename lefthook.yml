@@ -1,0 +1,34 @@
+# CI runs the pre-push gate, so a push that passes here passes there.
+
+pre-commit:
+  parallel: true
+  commands:
+    csharpier:
+      glob: "*.cs"
+      run: scripts/run-in-nix.sh dotnet csharpier format {staged_files}
+      stage_fixed: true
+    dprint:
+      glob: "*.{md,json,yml,yaml,toml}"
+      run: scripts/run-in-nix.sh dprint fmt --allow-no-files {staged_files}
+      stage_fixed: true
+    typos:
+      run: scripts/run-in-nix.sh typos
+
+commit-msg:
+  commands:
+    commitlint:
+      run: scripts/run-in-nix.sh commitlint --edit {1}
+
+pre-push:
+  parallel: false
+  commands:
+    dprint-check:
+      run: scripts/run-in-nix.sh dprint check
+    typos:
+      run: scripts/run-in-nix.sh typos
+    actionlint:
+      run: scripts/run-in-nix.sh actionlint
+    dotnet-test:
+      run: |
+        scripts/run-in-nix.sh dotnet tool restore
+        scripts/run-in-nix.sh dotnet test GameChanges.slnx --nologo -v q
