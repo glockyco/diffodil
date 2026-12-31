@@ -1,19 +1,18 @@
 # Diffodil
 
-Diffodil is a command-line tool for people who make mods, wikis or databases for Unity games. After
-an update, you or your coding agent can use it to find out what changed in the game's code and data,
+Diffodil is a command-line tool for people who make wikis, maps or mods for Unity games. After an
+update, you or your coding agent can use it to find out what changed in the game's code and data,
 and which of your files may be out of date.
 
 Diffodil only reads the game's files. It doesn't change them or start the game.
 
-## Why I made it
+## Background
 
-I make databases, maps and mods for a few games, and you can find most of them on
-[compendiums.org](https://compendiums.org/). These games are updated a lot, and every time I had to
-find out which of my pages and mods were out of date. I kept missing things. After one update of
-Ancient Kingdoms, I corrected a rule on the website and only noticed almost two months later that
-the old one was still in my mod. Diffodil is meant to help with that, and maybe it's useful for your
-project too.
+Diffodil was made for the wikis, maps and mods on [compendiums.org](https://compendiums.org/).
+Coding agents do most of the work on them, and the games are updated a lot. After every update, the
+agents had to find out which pages and mods were out of date, and some things were missed. After one
+update of Ancient Kingdoms, for example, a rule was corrected on the website, but the old one was
+still in a mod almost two months later.
 
 ## Install
 

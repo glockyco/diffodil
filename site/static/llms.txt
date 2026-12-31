@@ -1,6 +1,6 @@
 # Diffodil
 
-> A command-line tool for people who make mods, wikis or databases for Unity games, and for their coding agents. Use it after an update of the game to find out what changed in its code and data, and which files of a project may be out of date.
+> A command-line tool for people who make wikis, maps or mods for Unity games, and for their coding agents. Use it after an update of the game to find out what changed in its code and data, and which files of a project may be out of date.
 
 - [Get started](https://diffodil.glockyco.com/get-started.md): Install Diffodil and set it up in a repository. Read this first if you were asked to set it up.
 - [Guide](https://diffodil.glockyco.com/guide.md): How to work through an update, with all commands, settings and limits. You can also print it with `diffodil guide`.

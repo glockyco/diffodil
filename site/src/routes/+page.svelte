@@ -11,7 +11,7 @@
 
 <Seo
   title="Diffodil: fix your mods and wiki after a game update"
-  description="A command-line tool for people who make mods, wikis or databases for Unity games. After an update, you can see what changed and which of your files need another look."
+  description="A command-line tool for people who make wikis, maps or mods for Unity games. After an update, you can see what changed and which of your files need another look."
   path="/"
 />
 
@@ -19,7 +19,7 @@
   <div class="words">
     <h1>Fix your mods and wiki after a game update</h1>
     <p class="lead">
-      Diffodil is a command-line tool for people who make mods, wikis or databases for Unity games.
+      Diffodil is a command-line tool for people who make wikis, maps or mods for Unity games.
       After an update, your coding agent can use it to find out what changed in the game and which of
       your files need another look.
     </p>
@@ -104,12 +104,12 @@
 </section>
 
 <section class="wrap why">
-  <h2>Why I made it</h2>
+  <h2>Background</h2>
   <p>
-    I make databases, maps and mods for a few games, and you can find most of them on <a href="https://compendiums.org/">compendiums.org</a>. These games are updated a lot, and every time I had to find out which of my pages and mods were out of date.
+    Diffodil was made for the wikis, maps and mods on <a href="https://compendiums.org/">compendiums.org</a>. Coding agents do most of the work on them, and the games are updated a lot.
   </p>
   <p>
-    I kept missing things. After one update of Ancient Kingdoms, I corrected a rule on the website and only noticed almost two months later that the old one was still in my mod. Diffodil is meant to help with that, and maybe it's useful for your project too.
+    After every update, the agents had to find out which pages and mods were out of date, and some things were missed. After one update of Ancient Kingdoms, for example, a rule was corrected on the website, but the old one was still in a mod almost two months later.
   </p>
 </section>
 
