@@ -13,7 +13,7 @@ internal static class SqliteTables
             && start.SequenceEqual("SQLite format 3\0"u8);
     }
 
-    public static IReadOnlyList<DataTable> Read(string file, Predicate<string> isWanted)
+    public static IReadOnlyList<DataTable> Read(string file, TableFactory factory)
     {
         try
         {
@@ -32,7 +32,7 @@ internal static class SqliteTables
                         connection,
                         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' ORDER BY name"
                     )
-                    .Select(name => ReadTable(connection, name, isWanted(name))),
+                    .Select(name => ReadTable(connection, name, factory)),
             ];
         }
         catch (SqliteException error)
@@ -58,16 +58,19 @@ internal static class SqliteTables
         return names;
     }
 
-    private static DataTable ReadTable(SqliteConnection connection, string name, bool isWanted)
+    private static DataTable ReadTable(
+        SqliteConnection connection,
+        string name,
+        TableFactory factory
+    )
     {
-        DataTable table = new(
+        var table = factory.Create(
             name,
             Names(
                 connection,
                 "SELECT name FROM pragma_table_info($table) WHERE pk > 0 ORDER BY pk",
                 name
-            ),
-            isWanted
+            )
         );
         using var command = connection.CreateCommand();
         // The name comes from the database itself and can't be a parameter.

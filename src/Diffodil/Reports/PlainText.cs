@@ -9,8 +9,6 @@ namespace Diffodil.Reports;
 /// </summary>
 internal static class PlainText
 {
-    public static void Write(string path, string text) => File.WriteAllText(path, Escape(text));
-
     public static string Escape(string text)
     {
         if (!text.Any(IsCode))

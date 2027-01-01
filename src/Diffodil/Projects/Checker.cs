@@ -312,9 +312,9 @@ internal sealed class Checker
             return;
         }
 
-        bool IsCompared(string table) => !_project.Data.Ignores(table);
-        var old = DataBuild.Read(before, IsCompared);
-        var current = DataBuild.Read(after, IsCompared);
+        TableFactory tables = new(table => !_project.Data.Ignores(table));
+        var old = DataBuild.Read(before, tables);
+        var current = DataBuild.Read(after, tables);
         if (old.IsCopyOf(current))
             _notes.Add(
                 $"The exported data of both builds is the same. If you have not exported it from build {newer} yet, do that and run `diffodil check` again."

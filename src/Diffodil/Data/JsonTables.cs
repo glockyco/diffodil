@@ -11,7 +11,7 @@ internal static class JsonTables
     public static IEnumerable<DataTable> Read(
         string root,
         IReadOnlyList<string> files,
-        Predicate<string> isWanted
+        TableFactory factory
     ) =>
         files.SelectMany(file =>
         {
@@ -20,7 +20,7 @@ internal static class JsonTables
             try
             {
                 using var stream = File.OpenRead(file);
-                return ReadFile(name, stream, isWanted);
+                return ReadFile(name, stream, factory);
             }
             // The second one means a text with half of a character, such as "\\ud83d" alone.
             catch (Exception error) when (error is JsonException or InvalidOperationException)
@@ -29,11 +29,7 @@ internal static class JsonTables
             }
         });
 
-    private static List<DataTable> ReadFile(
-        string name,
-        FileStream stream,
-        Predicate<string> isWanted
-    )
+    private static List<DataTable> ReadFile(string name, FileStream stream, TableFactory factory)
     {
         // A list is read entry by entry, because a whole export in memory takes many times its size.
         if (IsList(stream))
@@ -44,7 +40,7 @@ internal static class JsonTables
                     JsonSerializer
                         .DeserializeAsyncEnumerable(stream, DiffodilJson.Files.JsonElement)
                         .ToBlockingEnumerable(),
-                    isWanted
+                    factory
                 ),
             ];
 
@@ -53,7 +49,7 @@ internal static class JsonTables
             throw new UserErrorException($"Expected a list or an object in {name}.json.");
 
         List<DataTable> tables = [];
-        DataTable values = new(name, ["name"], isWanted(name));
+        var values = factory.Create(name, ["name"]);
         RowBuilder row = new(values);
         foreach (var property in document.RootElement.EnumerateObject())
         {
@@ -63,7 +59,7 @@ internal static class JsonTables
             )
             {
                 tables.Add(
-                    ReadList($"{name}.{property.Name}", property.Value.EnumerateArray(), isWanted)
+                    ReadList($"{name}.{property.Name}", property.Value.EnumerateArray(), factory)
                 );
                 continue;
             }
@@ -92,10 +88,10 @@ internal static class JsonTables
     private static DataTable ReadList(
         string name,
         IEnumerable<JsonElement> entries,
-        Predicate<string> isWanted
+        TableFactory factory
     )
     {
-        DataTable table = new(name, ["id"], isWanted(name));
+        var table = factory.Create(name, ["id"]);
         RowBuilder row = new(table);
         foreach (var entry in entries)
         {

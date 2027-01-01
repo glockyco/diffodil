@@ -166,7 +166,7 @@ internal static class Viewer
         bool IsIn(string table) => name.StartsWith(table + "/", StringComparison.OrdinalIgnoreCase);
         List<string> found = [];
         var tables = DataBuild
-            .Read(path, table => !project.Data.Ignores(table))
+            .Read(path, new TableFactory(table => !project.Data.Ignores(table)))
             .Tables.Values.ToArray();
         bool namesTable = tables.Any(table => IsIn(table.Name));
         string wanted = name;

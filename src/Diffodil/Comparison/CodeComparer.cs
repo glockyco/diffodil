@@ -13,9 +13,6 @@ internal sealed record MemberChange(ChangeKind Kind, Member? Old, Member? New)
     public Member Member => New ?? Old!;
     public MemberKey Key => Member.Key;
 
-    public bool DeclarationChanged =>
-        Kind == ChangeKind.Changed && Old!.Declaration != New!.Declaration;
-
     /// <summary>Whether only the declaration differs, such as an attribute, a type or a default value.</summary>
     public bool BodyChanged { get; init; }
 }

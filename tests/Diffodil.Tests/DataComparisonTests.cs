@@ -39,9 +39,10 @@ public sealed class DataComparisonTests : IDisposable
     private void Compare(string older, string newer, string toml = "")
     {
         var project = ProjectFile.Read(_folder.Write(ProjectFile.FileName, toml));
+        TableFactory tables = new();
         _found = DataComparer.Compare(
-            DataBuild.Read(_folder.At(older)),
-            DataBuild.Read(_folder.At(newer)),
+            DataBuild.Read(_folder.At(older), tables),
+            DataBuild.Read(_folder.At(newer), tables),
             project.Data
         );
         _changes = DataChangeList.Create(_found, names => TextNames.Find(project, names));
@@ -530,7 +531,9 @@ public sealed class DataComparisonTests : IDisposable
         _folder.Write("json/shop.json", """{ "open": true, "items": [{ "id": "a" }] }""");
         foreach (var build in new[] { "json", "1.db" })
         {
-            var tables = DataBuild.Read(_folder.At(build), _ => false).Tables.Values;
+            var tables = DataBuild
+                .Read(_folder.At(build), new TableFactory(_ => false))
+                .Tables.Values;
             Assert.All(tables, table => Assert.Empty(table.Rows));
             Assert.All(tables, table => Assert.True(table.HasRows));
         }
@@ -538,12 +541,12 @@ public sealed class DataComparisonTests : IDisposable
         // A rule can still name its columns.
         Assert.Equal(
             ["id", "place.x"],
-            DataBuild.Read(_folder.At("json"), _ => false).Tables["big"].Columns
+            DataBuild.Read(_folder.At("json"), new TableFactory(_ => false)).Tables["big"].Columns
         );
         Assert.Equal(
             ["shop", "shop.items"],
             DataBuild
-                .Read(_folder.At("json"), name => name != "big")
+                .Read(_folder.At("json"), new TableFactory(name => name != "big"))
                 .Tables.Values.Where(table => table.Rows.Count > 0)
                 .Select(table => table.Name)
                 .Order(StringComparer.Ordinal)
