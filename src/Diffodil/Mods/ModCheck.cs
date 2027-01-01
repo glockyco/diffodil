@@ -8,9 +8,16 @@ namespace Diffodil.Mods;
 internal sealed record ModCheckResult(
     int References,
     int Hooks,
-    IReadOnlyList<string> Problems,
+    IReadOnlyList<ModProblem> Problems,
     IReadOnlyList<string> CannotCheck
 );
+
+/// <summary>Why a mod doesn't fit a game version.</summary>
+/// <param name="Assembly">
+/// The assembly that lacks what the mod needs. Null when the attributes of a patch don't
+/// name a target, which no version of the game changes.
+/// </param>
+internal sealed record ModProblem(string Text, string? Assembly);
 
 /// <summary>
 /// Checks that a built mod fits a game version: every type, method and field its code names exists, and every
@@ -21,7 +28,7 @@ internal sealed class ModCheck
 {
     private readonly ReferenceFolder _references;
     private readonly ModuleDefinition _module;
-    private readonly SortedSet<string> _problems = new(StringComparer.Ordinal);
+    private readonly SortedDictionary<string, string?> _problems = new(StringComparer.Ordinal);
     private readonly SortedSet<string> _cannotCheck = new(StringComparer.Ordinal);
 
     private ModCheck(ModuleDefinition module, ReferenceFolder references)
@@ -82,7 +89,7 @@ internal sealed class ModCheck
             return new ModCheckResult(
                 members,
                 hooks,
-                [.. check._problems],
+                [.. check._problems.Select(item => new ModProblem(item.Key, item.Value))],
                 [.. check._cannotCheck]
             );
         }
@@ -94,7 +101,7 @@ internal sealed class ModCheck
         foreach (var type in _module.GetTypeReferences().Where(IsReferenced))
         {
             count++;
-            Try(type.FullName, () => type.Resolve(), $"type {Name(type)} is missing");
+            Try(type, type.FullName, () => type.Resolve(), $"type {Name(type)} is missing");
         }
 
         foreach (
@@ -111,6 +118,7 @@ internal sealed class ModCheck
             if (!Exists(member.DeclaringType))
                 continue;
             Try(
+                member.DeclaringType,
                 member.FullName,
                 () =>
                     member is MethodReference method
@@ -123,12 +131,12 @@ internal sealed class ModCheck
         return count;
     }
 
-    private void Try(string name, Func<object?> resolve, string problem)
+    private void Try(TypeReference type, string name, Func<object?> resolve, string problem)
     {
         try
         {
             if (resolve() is null)
-                _problems.Add(problem);
+                _problems.TryAdd(problem, AssemblyOf(type));
         }
         catch (AssemblyResolutionException error)
         {
@@ -150,16 +158,17 @@ internal sealed class ModCheck
         }
     }
 
-    private bool IsReferenced(TypeReference? type) =>
-        type?.GetElementType().Scope is AssemblyNameReference scope && _references.Has(scope.Name);
+    /// <summary>The name of the assembly that the mod gets a type from, or null for a type of its own.</summary>
+    private static string? AssemblyOf(TypeReference? type) =>
+        type?.GetElementType().Scope is AssemblyNameReference scope ? scope.Name : null;
 
-    /// <summary>Whether a type belongs to .NET, which no game update changes.</summary>
-    private static bool IsRuntime(TypeReference? type) =>
-        type?.GetElementType().Scope is AssemblyNameReference { Name: var name }
-        && (
-            name is "mscorlib" or "netstandard" or "System"
-            || name.StartsWith("System.", StringComparison.Ordinal)
-        );
+    private bool IsReferenced(TypeReference? type) =>
+        AssemblyOf(type) is { } assembly && _references.Has(assembly);
+
+    /// <summary>Whether an assembly belongs to .NET, which no game update changes.</summary>
+    private static bool IsRuntime(string? assembly) =>
+        assembly is "mscorlib" or "netstandard" or "System"
+        || assembly?.StartsWith("System.", StringComparison.Ordinal) == true;
 
     private int CheckHooks()
     {
@@ -181,8 +190,9 @@ internal sealed class ModCheck
         var target = hook.Target;
         if (target.Type is null || target.MethodName is null)
         {
-            _problems.Add(
-                $"patch {hook.Name}: no {(target.Type is null ? "type" : "method")} given in its attributes"
+            _problems.TryAdd(
+                $"patch {hook.Name}: no {(target.Type is null ? "type" : "method")} given in its attributes",
+                null
             );
             return;
         }
@@ -219,7 +229,10 @@ internal sealed class ModCheck
 
         if (methods is not [var method])
         {
-            _problems.Add($"patch {hook.Name}: {shown} has {methods.Length} matches instead of 1");
+            _problems.TryAdd(
+                $"patch {hook.Name}: {shown} has {methods.Length} matches instead of 1",
+                assembly
+            );
             return;
         }
 
@@ -283,14 +296,15 @@ internal sealed class ModCheck
 
         string wanted = Plain(parameter.ParameterType);
         if (given is null)
-            _problems.Add($"patch {hook.Name}: {missing}");
+            _problems.TryAdd($"patch {hook.Name}: {missing}", method.Module.Assembly.Name.Name);
         else if (Fits(given, wanted) is not { } fits)
             _cannotCheck.Add(
                 $"patch {hook.Name}: {parameter.Name} is {wanted} in the patch and {Plain(given)} in {shown}. A base type is missing from the references, so these can't be compared"
             );
         else if (!fits)
-            _problems.Add(
-                $"patch {hook.Name}: {parameter.Name} is {wanted} in the patch, but {Plain(given)} in {shown}"
+            _problems.TryAdd(
+                $"patch {hook.Name}: {parameter.Name} is {wanted} in the patch, but {Plain(given)} in {shown}",
+                method.Module.Assembly.Name.Name
             );
     }
 
@@ -368,7 +382,7 @@ internal sealed class ModCheck
             bool isHarmony = !named.Api.StartsWith("Type.", StringComparison.Ordinal);
             // Lookups through .NET reflection often concern the mod itself or .NET.
             if (
-                IsRuntime(named.Type)
+                IsRuntime(AssemblyOf(named.Type))
                 || (isHarmony ? named.Type?.Scope == _module : !IsReferenced(named.Type))
             )
                 continue;
@@ -391,7 +405,10 @@ internal sealed class ModCheck
             switch (HasMember(named.Type, named.Member))
             {
                 case false:
-                    _problems.Add($"{source}: {named.Api} looks up {shown}, which is missing");
+                    _problems.TryAdd(
+                        $"{source}: {named.Api} looks up {shown}, which is missing",
+                        AssemblyOf(named.Type)
+                    );
                     break;
                 case null:
                     _cannotCheck.Add(

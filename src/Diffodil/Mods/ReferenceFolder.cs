@@ -67,6 +67,12 @@ internal sealed partial class ReferenceFolder : IAssemblyResolver
 
     public bool Has(string assembly) => _paths.ContainsKey(assembly);
 
+    /// <summary>Whether an assembly was taken from a folder, rather than from a later one or from none.</summary>
+    public bool IsFrom(string assembly, string folder) =>
+        _paths.TryGetValue(assembly, out string? path)
+        && Path.GetDirectoryName(Path.GetFullPath(path))
+            == Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+
     public AssemblyDefinition Resolve(AssemblyNameReference name) =>
         Resolve(name, new ReaderParameters());
 

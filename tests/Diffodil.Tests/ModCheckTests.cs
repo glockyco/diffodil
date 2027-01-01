@@ -1,4 +1,7 @@
+using System.Security.Cryptography;
 using Diffodil.Mods;
+using Diffodil.Projects;
+using Diffodil.Results;
 
 namespace Diffodil.Tests;
 
@@ -28,13 +31,16 @@ public sealed class ModCheckTests : IDisposable
     /// <summary>Builds a mod against the full game and checks it against another version of the game.</summary>
     private ModCheckResult Check(string mod, string? game = null)
     {
-        string full = _folder.Compile("full", "Assembly-CSharp", Game);
+        string built = _folder.Compile("full", "Assembly-CSharp", Game);
         string harmony = _folder.Compile("loader", "0Harmony", HarmonyStub.Source);
         _folder.Compile("checked", "Assembly-CSharp", game ?? Game);
-        string dll = _folder.Compile("mod", "Mod", Usings + mod, full, harmony);
+        string dll = _folder.Compile("mod", "Mod", Usings + mod, built, harmony);
         using ReferenceFolder references = new([_folder.At("checked"), _folder.At("loader")]);
         return ModCheck.Run(dll, references);
     }
+
+    private static string[] Texts(ModCheckResult result) =>
+        [.. result.Problems.Select(problem => problem.Text)];
 
     [Fact]
     public void AcceptsAModThatFits()
@@ -58,10 +64,7 @@ public sealed class ModCheckTests : IDisposable
             "class Use { int A(Npc npc) => npc.Level; void B(Boss boss) => boss.Enrage(null); }",
             "public class Npc { public void Greet(string who) { } }"
         );
-        Assert.Equal(
-            ["System.Int32 Npc::Level is missing", "type Boss is missing"],
-            result.Problems
-        );
+        Assert.Equal(["System.Int32 Npc::Level is missing", "type Boss is missing"], Texts(result));
     }
 
     [Fact]
@@ -73,10 +76,12 @@ public sealed class ModCheckTests : IDisposable
         File.Copy(runtime, _folder.At("checked", Path.GetFileName(runtime)));
         Assert.Equal(
             ["System.Int32 Npc::Level is missing"],
-            Check(
-                "class Use { int A(Npc npc) => npc.Level; }",
-                Game.Replace("int Level", "long Level", StringComparison.Ordinal)
-            ).Problems
+            Texts(
+                Check(
+                    "class Use { int A(Npc npc) => npc.Level; }",
+                    Game.Replace("int Level", "long Level", StringComparison.Ordinal)
+                )
+            )
         );
     }
 
@@ -95,7 +100,7 @@ public sealed class ModCheckTests : IDisposable
             """;
         var result = Check(mod);
         Assert.Equal(3, result.Hooks);
-        Assert.Equal(["patch Shared.Three: Npc.Gone has 0 matches instead of 1"], result.Problems);
+        Assert.Equal(["patch Shared.Three: Npc.Gone has 0 matches instead of 1"], Texts(result));
     }
 
     [Fact]
@@ -114,7 +119,7 @@ public sealed class ModCheckTests : IDisposable
                 "patch Unclear.Postfix: Npc.Hit has 2 matches instead of 1",
                 "patch Wrong.Postfix: Npc.Hit(System.String) has 0 matches instead of 1",
             ],
-            result.Problems
+            Texts(result)
         );
     }
 
@@ -132,10 +137,7 @@ public sealed class ModCheckTests : IDisposable
             }
             """
         );
-        Assert.Equal(
-            ["patch Parts.Set: Npc.set_Level has 0 matches instead of 1"],
-            result.Problems
-        );
+        Assert.Equal(["patch Parts.Set: Npc.set_Level has 0 matches instead of 1"], Texts(result));
     }
 
     [Fact]
@@ -158,7 +160,7 @@ public sealed class ModCheckTests : IDisposable
                 "patch Patch: no parameter named mood in Boss.Enrage",
                 "patch Wrong.Prefix: who is System.Int32 in the patch, but System.String in Npc.Greet",
             ],
-            result.Problems
+            Texts(result)
         );
     }
 
@@ -210,7 +212,7 @@ public sealed class ModCheckTests : IDisposable
         var result = Check(Lookups);
         Assert.Equal(
             ["Look..cctor: AccessTools.Field looks up Npc.gone, which is missing"],
-            result.Problems
+            Texts(result)
         );
         Assert.Equal(
             [
@@ -264,7 +266,7 @@ public sealed class ModCheckTests : IDisposable
         );
         Assert.Equal(
             ["Look.Exact: AccessTools.Method looks up Npc.Lost, which is missing"],
-            result.Problems
+            Texts(result)
         );
         Assert.Equal(
             [
@@ -291,9 +293,7 @@ public sealed class ModCheckTests : IDisposable
         const string Assemblies = "game/MelonLoader/Il2CppAssemblies";
         _folder.Compile(Assemblies, "Assembly-CSharp", Game);
         _folder.Write("game/GameAssembly.dll", "build 1");
-        string hash = Convert.ToHexString(
-            System.Security.Cryptography.SHA512.HashData("build 1"u8)
-        );
+        string hash = Convert.ToHexString(SHA512.HashData("build 1"u8));
         _folder.Write(
             "game/MelonLoader/Dependencies/Il2CppAssemblyGenerator/Config.cfg",
             $"[Il2CppAssemblyGenerator]\nGameAssemblyHash = \"{hash}\"\n"
@@ -301,5 +301,37 @@ public sealed class ModCheckTests : IDisposable
         new ReferenceFolder([_folder.At(Assemblies)]).Dispose();
         _folder.Write("game/GameAssembly.dll", "build 2");
         Assert.Throws<UserErrorException>(() => new ReferenceFolder([_folder.At(Assemblies)]));
+    }
+
+    private Result CheckProject(string toml) =>
+        Checker.Run(
+            ProjectFile.Read(
+                _folder.Write(
+                    ProjectFile.FileName,
+                    $"game.store = \"builds\"\nmods.files = [\"mods/*.dll\"]\n{toml}"
+                )
+            ),
+            new CheckOptions("1", "2")
+        );
+
+    [Fact]
+    public void ListsAProblemWithAnInstalledAssemblyAsNew()
+    {
+        string old = _folder.Compile("full", "Assembly-CSharp", Game + "public class Older { }");
+        string net = _folder.Compile("full", "Mirror", "public class Sync { public int Bit; }");
+        foreach (string build in new[] { "builds/1", "builds/2" })
+            _folder.Compile(build, "Assembly-CSharp", Game);
+        // The store has no copy of this assembly, so the check of build 1 reads the updated one too.
+        _folder.Compile("installed", "Mirror", "public class Other { }");
+        _folder.Compile(
+            "mods",
+            "Mod",
+            "class Use { int A(Sync sync) => sync.Bit; Older B() => new Older(); }",
+            old,
+            net
+        );
+        var mod = Assert.Single(CheckProject("game.references = [\"installed\"]").Mods);
+        Assert.Equal(["type Sync is missing"], mod.Problems);
+        Assert.Equal(["type Older is missing"], mod.Known);
     }
 }

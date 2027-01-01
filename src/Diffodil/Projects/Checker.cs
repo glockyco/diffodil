@@ -370,14 +370,27 @@ internal sealed class Checker
         foreach (var (mod, name) in mods)
         {
             var result = ModCheck.Run(mod, after);
-            var known = before is null ? [] : ModCheck.Run(mod, before).Problems;
+            // The old build holds only the game's own code. Other assemblies come from the installed game, where the update
+            // already changed them, so a problem with those can be new.
+            string[] known = before is null
+                ? []
+                :
+                [
+                    .. ModCheck
+                        .Run(mod, before)
+                        .Problems.Where(problem =>
+                            problem.Assembly is null || before.IsFrom(problem.Assembly, older!.Path)
+                        )
+                        .Select(problem => problem.Text),
+                ];
+            string[] problems = [.. result.Problems.Select(problem => problem.Text)];
             _mods.Add(
                 new ModOutcome(
                     name,
                     result.References,
                     result.Hooks,
-                    [.. result.Problems.Except(known, StringComparer.Ordinal)],
-                    [.. result.Problems.Intersect(known, StringComparer.Ordinal)],
+                    [.. problems.Except(known, StringComparer.Ordinal)],
+                    [.. problems.Intersect(known, StringComparer.Ordinal)],
                     result.CannotCheck
                 )
             );
