@@ -186,6 +186,116 @@ public sealed class CommandTests : IDisposable
         Expect(0, "init", "--game", "marsh", "--store", "../builds");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FindsCodeThatIsNotInAssemblyCSharp(bool hasMain)
+    {
+        const string Managed = "steam/steamapps/common/Marsh/Marsh_Data/Managed";
+        File.Delete(Installed);
+        if (hasMain)
+            _folder.Compile(Managed, "Assembly-CSharp", "");
+        _folder.Write($"{Managed}/UnityEngine.dll", "");
+        string code = _folder.Compile(Managed, "assembly_marsh", Game);
+        _folder.Compile(Managed, "SomeLibrary", "public class Helper { }");
+        File.Delete(_folder.At("project/mods/PriceTag/bin/Release/PriceTag.dll"));
+        _folder.Compile(
+            "project/mods/Sign/bin/Release",
+            "Sign",
+            "class Sign { string Text() => new Shop().Price(1); }",
+            code
+        );
+        _folder.Compile(
+            Managed,
+            "Bog.Other",
+            $"public class Large {{ string Text = \"{new string('x', 5000)}\"; }}"
+        );
+        string first = Init();
+        Assert.Contains("more code in Bog.Other than in these", first, StringComparison.Ordinal);
+        Assert.Contains("also in assembly_marsh,", first, StringComparison.Ordinal);
+        Assert.Contains("mods/*/bin/Release/*.dll", first, StringComparison.Ordinal);
+        Assert.Contains(
+            "assemblies = [\"assembly_marsh\"]",
+            File.ReadAllText(_folder.At("project", ProjectFile.FileName)),
+            StringComparison.Ordinal
+        );
+
+        UpdateWithChanges();
+        File.Move(Installed, code, overwrite: true);
+        _folder.Compile(
+            Managed,
+            "assembly_marsh",
+            Game.Replace("string Price(", "string Cost(", StringComparison.Ordinal)
+        );
+        if (hasMain)
+            _folder.Compile(Managed, "Assembly-CSharp", "");
+        string answer = Expect(0, "check");
+        Assert.Contains("Shop.Price", answer, StringComparison.Ordinal);
+        Assert.Contains("Sign.dll", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AsksAboutLargerAssembliesWithoutTheNameOfTheGame()
+    {
+        const string Managed = "steam/steamapps/common/Marsh/Marsh_Data/Managed";
+        File.Delete(Installed);
+        _folder.Write($"{Managed}/UnityEngine.dll", "");
+        _folder.Compile(Managed, "Bog.Other", Game);
+        string answer = Init();
+        Assert.Contains("more code in Bog.Other than", answer, StringComparison.Ordinal);
+        Assert.Contains("NOT SAVED", answer, StringComparison.Ordinal);
+        string path = _folder.At("project", ProjectFile.FileName);
+        File.WriteAllText(
+            path,
+            File.ReadAllText(path)
+                .Replace(
+                    "app = 42",
+                    "assemblies = [\"Bog.Other\"]\napp = 42",
+                    StringComparison.Ordinal
+                )
+        );
+        Assert.Contains("Saved build 100", Expect(0, "keep"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RemindsOldProjectsOfCodeInAnotherAssembly()
+    {
+        Init();
+        UpdateWithChanges();
+        _folder.Compile(
+            "steam/steamapps/common/Marsh/Marsh_Data/Managed",
+            "Marsh.Core",
+            "public class Extra { }"
+        );
+        Assert.Contains(
+            "The code in Marsh.Core was not",
+            Expect(0, "check"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void FindsAGameInAFolderOfItsOwn()
+    {
+        string game = _folder.At("steam/steamapps/common/Marsh");
+        Directory.Move(Path.Combine(game, "Marsh_Data"), _folder.At("moved"));
+        Directory.CreateDirectory(Path.Combine(game, "Windows"));
+        Directory.Move(_folder.At("moved"), Path.Combine(game, "Windows", "Marsh_Data"));
+        // Windows would take this for the data of a game.
+        Directory.CreateDirectory(Path.Combine(game, "Windows", "extra_Data"));
+        Assert.Contains(
+            "game in the folder Windows",
+            Expect(2, "init", "--game", "Marsh"),
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "folder Windows",
+            Expect(0, "init", "--store", "../builds", "--game", Path.Combine(game, "Windows")),
+            StringComparison.Ordinal
+        );
+        Assert.Contains("already in", Expect(0, "keep"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ComparesCopiesOfAGameWithoutSteam()
     {

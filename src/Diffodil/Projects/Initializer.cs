@@ -67,34 +67,24 @@ internal static partial class Initializer
                 $"{path} already exists. Edit it, or delete it to start again."
             );
         string[] files = [.. FindFiles(folder)];
-        var game = ChooseGame(options, folder);
-        List<string> found = [$"Game: {game.Manifest.Name} (Steam {game.Manifest.AppId})."];
+        var (game, part) = ChooseGame(options, folder);
+        List<string> found =
+        [
+            $"Game: {game.Manifest.Name} (Steam {game.Manifest.AppId}){(part is null ? "" : $", folder {part}")}.",
+        ];
         List<string> next = [];
         var project = CreateProject(folder, options, game);
-        bool hasCode = GameInstall.IsUnity(game.Folder);
-        if (!hasCode)
+        project.Game.Folder = part;
+        string codeFolder = Path.Combine(game.Folder, part ?? "");
+        bool hasCode = GameInstall.IsUnity(codeFolder);
+        string[] modPatterns = [];
+        if (hasCode)
+            modPatterns = FindCode(project, game, files, found, next);
+        else
             found.Add(
                 "Code: not compared, because this is not a Unity game that Diffodil can read. Only the data that you export from it is compared."
             );
-        else if (KeepBuild(project, game) is var (text, isSaved))
-        {
-            found.Add(text);
-            if (!isSaved)
-                next.Add(
-                    "diffodil keep\n    The build is not saved yet, and the next update deletes it. Run this as soon as the problem above is solved, outside of a sandbox."
-                );
-        }
-
         var store = project.OpenStore();
-        string[] modPatterns = hasCode
-            ? ModPatterns([.. files.Where(file => IsMod(folder, file))])
-            : [];
-        if (hasCode)
-            found.Add(
-                modPatterns.Length > 0
-                    ? $"Mods: {Listed(modPatterns)}."
-                    : "Mods: no built DLL that uses the game. Build your mods and add them under [mods]."
-            );
         var texts = TextPatterns(folder, files, hasCode ? Catalog(store, project) : null);
         found.Add(
             texts.Count > 0
@@ -109,12 +99,50 @@ internal static partial class Initializer
                 : "Data: no export with a build number in its path. If you extract the game's data, add its path as export under [data]."
         );
 
-        SafeFile.Write(path, Write(game, options.Store, modPatterns, texts, export));
+        SafeFile.Write(path, Write(game, project.Game, modPatterns, texts, export));
         next.Add("diffodil check");
         next.Add(
             $"Add this line to AGENTS.md, so that your agent uses Diffodil after the next update:\n  - After an update of {game.Manifest.Name}{(hasCode ? ", or to check built mods" : "")}, run `diffodil check`. Read `diffodil guide` for the rest."
         );
         return Summary(path, found, next);
+    }
+
+    /// <summary>Finds the game's code and the mods that use it, and saves the installed build.</summary>
+    private static string[] FindCode(
+        ProjectFile project,
+        InstalledGame game,
+        string[] files,
+        List<string> found,
+        List<string> next
+    )
+    {
+        string folder = Path.Combine(game.Folder, project.Game.Folder ?? "");
+        var others = GameCode.Others(folder);
+        var own = GameCode.NamedAfter(game.Manifest.Name, others);
+        project.Game.Assemblies.AddRange(own);
+        var larger = Larger(folder, others, own);
+        if (own.Count > 0)
+            found.Add($"Code: also in {Listed(own)}, because of the name.");
+        if (larger.Count > 0)
+            found.Add(
+                $"Code: there is more code in {Listed(larger)} than in {(own.Count > 0 ? "these" : BuildFolder.MainAssembly)}. If the developers of the game wrote one of them, add it as assemblies under [game], or you won't see what changed in it. Libraries from others can stay out."
+            );
+        var (text, isSaved) = KeepBuild(project, game);
+        found.Add(text);
+        if (!isSaved)
+            next.Add(
+                "diffodil keep\n    The build is not saved yet, and the next update deletes it. Run this as soon as the problem above is solved, outside of a sandbox."
+            );
+
+        string[] mods = ModPatterns([
+            .. files.Where(file => IsMod(project.Folder, file, others, [.. own, .. larger])),
+        ]);
+        found.Add(
+            mods.Length > 0
+                ? $"Mods: {Listed(mods)}."
+                : "Mods: no built DLL that uses the game. Build your mods and add them under [mods]."
+        );
+        return mods;
     }
 
     private static string Summary(string path, List<string> found, List<string> next) => $"""
@@ -160,7 +188,25 @@ internal static partial class Initializer
         }
     }
 
-    private static InstalledGame ChooseGame(InitOptions options, string folder)
+    /// <summary>Without the sizes, the person only misses a hint.</summary>
+    private static IReadOnlyList<string> Larger(
+        string folder,
+        IReadOnlyList<string> libraries,
+        IReadOnlyList<string> own
+    )
+    {
+        try
+        {
+            return GameCode.Larger(folder, libraries, own);
+        }
+        catch (UserErrorException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>The game, and the folder in it when the person named one, such as that of a dedicated server.</summary>
+    private static (InstalledGame Game, string? Part) ChooseGame(InitOptions options, string folder)
     {
         string? wanted = options.Game;
         var all = Steam.Games();
@@ -178,12 +224,19 @@ internal static partial class Initializer
                 .ToArray()
             : [.. games.Where(IsWanted)];
         if (fitting is [] && wanted is null && games is [var only])
-            return only;
+            return (only, null);
         if (fitting is [var game])
-            return game;
+            return (game, null);
+        if (
+            wanted is not null
+            && all.Select(item => (item, Part(item, wanted)))
+                .FirstOrDefault(item => item.Item2 is not null)
+                is ({ } outer, { } part)
+        )
+            return (outer, part);
         if (wanted is not null && all.Where(IsWanted).ToArray() is [var other])
             return options.Export is not null
-                ? other
+                ? (other, null)
                 : throw new UserErrorException(
                     $"{WhyNot(other)} If you export data from {other.Manifest.Name}, you can still compare that. Run `diffodil init --game {other.Manifest.AppId} --export <path>` with {{build}} in place of the build number, such as \"exports/{{build}}/game.sqlite\"."
                 );
@@ -201,8 +254,23 @@ internal static partial class Initializer
         );
     }
 
+    /// <summary>The path of a Unity game inside the folder of an installed one, or null.</summary>
+    private static string? Part(InstalledGame game, string path)
+    {
+        string part = Path.GetRelativePath(game.Folder, Path.GetFullPath(path)).Replace('\\', '/');
+        return
+            part != "."
+            && !part.StartsWith("..", StringComparison.Ordinal)
+            && !Path.IsPathRooted(part)
+            && GameInstall.IsUnity(path)
+            ? part
+            : null;
+    }
+
     private static string WhyNot(InstalledGame game)
     {
+        if (GameInstall.InnerGame(game.Folder) is { } inner)
+            return $"There is a Unity game in the folder {inner} of {game.Manifest.Name}. If that is the right one, run `diffodil init --game \"{Path.Combine(game.Folder, inner)}\"`.";
         try
         {
             GameInstall.Find(game.Folder, []);
@@ -238,15 +306,21 @@ internal static partial class Initializer
         }
     }
 
-    private static bool IsMod(string root, string file) =>
+    private static bool IsMod(
+        string root,
+        string file,
+        IReadOnlyList<string> libraries,
+        IReadOnlyList<string> gameAssemblies
+    ) =>
         file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
         // The game's own files can lie in a project as references.
         && Path.GetFileNameWithoutExtension(file) is var name
         && !name.StartsWith("Assembly-CSharp", StringComparison.Ordinal)
         && !name.StartsWith("Unity", StringComparison.Ordinal)
+        && !libraries.Contains(name, StringComparer.Ordinal)
         && !file.Contains("_Data/Managed/", StringComparison.Ordinal)
         && !file.Contains(".app/Contents/Resources/Data/Managed/", StringComparison.Ordinal)
-        && ModCheck.UsesGame(Path.Combine(root, file));
+        && ModCheck.UsesGame(Path.Combine(root, file), gameAssemblies);
 
     /// <summary>One pattern for mods that lie in folders of the same shape. Release builds win over debug builds.</summary>
     private static string[] ModPatterns(string[] mods)
@@ -357,7 +431,7 @@ internal static partial class Initializer
 
     private static string Write(
         InstalledGame game,
-        string? store,
+        GameRules rules,
         string[] mods,
         List<TextPattern> texts,
         string? export
@@ -378,8 +452,12 @@ internal static partial class Initializer
         );
         Line("[game]");
         Line($"app = {game.Manifest.AppId} # {game.Manifest.Name} in Steam");
-        if (store is not null)
-            Line($"store = {Quote(store)}");
+        if (rules.Store is not null)
+            Line($"store = {Quote(rules.Store)}");
+        if (rules.Folder is not null)
+            Line($"folder = {Quote(rules.Folder)}");
+        if (rules.Assemblies.Count > 0)
+            Line($"assemblies = [{Listed(rules.Assemblies.Select(Quote))}]");
         if (mods.Length > 0)
         {
             Line();

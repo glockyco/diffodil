@@ -184,7 +184,7 @@ internal sealed class GameRules
     /// <summary>Where the builds are kept. Without it they go to a folder of this computer's user.</summary>
     public string? Store { get; set; }
 
-    /// <summary>Assemblies of the game's own code beside Assembly-CSharp.</summary>
+    /// <summary>Assemblies with the game's own code beside Assembly-CSharp, or instead of it.</summary>
     public List<string> Assemblies { get; set; } = [];
 
     /// <summary>The files to keep of a game without Unity, as paths in its folder.</summary>

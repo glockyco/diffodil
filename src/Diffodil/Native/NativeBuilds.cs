@@ -13,8 +13,6 @@ namespace Diffodil.Native;
 /// <summary>Reads two IL2CPP builds. Declarations come from the metadata and are exact. Bodies come from machine code.</summary>
 internal static partial class NativeBuilds
 {
-    public const string GameImage = "Assembly-CSharp.dll";
-
     public static (
         MemberCatalog,
         MemberCatalog,
@@ -59,31 +57,36 @@ internal static partial class NativeBuilds
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static (MemberCatalog, NativeLayout, int Skipped) Digest(BuildFolder build)
     {
-        string version = build.UnityVersion
-            ?? throw new UserErrorException(
-                $"{build.Path} doesn't say its Unity version. Add it as unity_version under [game] in diffodil.toml, such as \"6000.3.23f1\"."
-            );
         byte[] binary = File.ReadAllBytes(Path.Combine(build.Path, BuildFolder.NativeBinary));
-        byte[] metadata = File.ReadAllBytes(build.Metadata);
-        LibCpp2IlContext game;
-        try
-        {
-            game = LibCpp2IlContextBuilder.Build(binary, metadata, UnityVersion.Parse(version));
-        }
-        // LibCpp2IL throws plain exceptions for games it can't read.
-        catch (Exception error) when (error is not OutOfMemoryException)
-        {
+        var game = Load(
+            binary,
+            build.Metadata,
+            build.UnityVersion,
+            $"build {build.Label}",
+            build.Path
+        );
+        string[] missing =
+        [
+            .. build.GameAssemblies.Except(
+                game.Metadata.imageDefinitions.Select(image => image.Name ?? ""),
+                StringComparer.OrdinalIgnoreCase
+            ),
+        ];
+        // A game can have no Assembly-CSharp when its code is elsewhere, but then that has to be named.
+        if (missing.Length == build.GameAssemblies.Count)
             throw new UserErrorException(
-                $"LibCpp2IL can't read build {build.Label}: {error.Message} Only its mods can be checked. When the game has a dedicated server, that is often a Mono build: name its folder as folder under [game] in diffodil.toml."
+                $"The game's code is not in {string.Join(" or ", missing)}. Name the DLLs that have it as assemblies under [game] in diffodil.toml. Their names are in ScriptingAssemblies.json in the game's data folder."
             );
-        }
 
-        NativeReader reader = new(binary, game);
+        NativeReader reader = new(binary, game, build.GameAssemblies);
         List<Member> members = [];
         int skipped = 0;
         foreach (
             var type in game.Metadata.typeDefs.Where(type =>
-                type.DeclaringAssembly?.Name == GameImage
+                build.GameAssemblies.Contains(
+                    type.DeclaringAssembly?.Name ?? "",
+                    StringComparer.OrdinalIgnoreCase
+                )
             )
         )
         {
@@ -93,6 +96,58 @@ internal static partial class NativeBuilds
         }
 
         return (new MemberCatalog(members), ReadLayout(game), skipped);
+    }
+
+    private static LibCpp2IlContext Load(
+        byte[] binary,
+        string metadata,
+        string? unityVersion,
+        string name,
+        string path
+    )
+    {
+        string version = unityVersion
+            ?? throw new UserErrorException(
+                $"{path} doesn't say its Unity version. Add it as unity_version under [game] in diffodil.toml, such as \"6000.3.23f1\"."
+            );
+        try
+        {
+            return LibCpp2IlContextBuilder.Build(
+                binary,
+                File.ReadAllBytes(metadata),
+                UnityVersion.Parse(version)
+            );
+        }
+        // LibCpp2IL throws plain exceptions for games it can't read.
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            throw new UserErrorException(
+                $"LibCpp2IL can't read {name}: {error.Message} Only its mods can be checked. When the game has a dedicated server, that is often a Mono build: name its folder as folder under [game] in diffodil.toml."
+            );
+        }
+    }
+
+    /// <summary>The number of methods in each assembly of a game, by its name without .dll.</summary>
+    public static Dictionary<string, long> CountMethods(GameInstall install)
+    {
+        LibLogger.Writer = new Silence();
+        var game = Load(
+            File.ReadAllBytes(install.CodeFiles[0]),
+            install.CodeFiles[1],
+            install.UnityVersion,
+            "the installed build",
+            install.CodeFiles[0]
+        );
+        return game
+            .Metadata.typeDefs.GroupBy(
+                type => Path.GetFileNameWithoutExtension(type.DeclaringAssembly?.Name ?? ""),
+                StringComparer.Ordinal
+            )
+            .ToDictionary(
+                group => group.Key,
+                group => group.Sum(type => (long)type.MethodCount),
+                StringComparer.Ordinal
+            );
     }
 
     /// <summary>The lambdas, coroutines and local functions of a type, by the method that owns them.</summary>

@@ -16,6 +16,10 @@ internal sealed record BuildFolder(
 
     public string? UnityVersion { get; private init; }
 
+    /// <summary>The names of the files with the game's own code. An IL2CPP build has all of them in one binary.</summary>
+    public IReadOnlyList<string> GameAssemblies { get; private init; } =
+    [.. Assemblies.Select(path => System.IO.Path.GetFileName(path))];
+
     /// <summary>The path that it was opened with, which opens it again.</summary>
     public string Source { get; private init; } = Path;
 
@@ -26,8 +30,27 @@ internal sealed record BuildFolder(
     public static BuildFolder Open(string path, GameRules game)
     {
         string full = System.IO.Path.GetFullPath(path);
-        return Open(path, full, game) with { Source = full };
+        var build = Open(path, full, game);
+        return build with
+        {
+            Source = full,
+            GameAssemblies = build.IsNative
+                ?
+                [
+                    .. game
+                        .Assemblies.Select(FileName)
+                        .Prepend(MainAssembly)
+                        .Distinct(StringComparer.OrdinalIgnoreCase),
+                ]
+                : build.GameAssemblies,
+        };
     }
+
+    /// <summary>The file of an assembly that somebody named with or without .dll.</summary>
+    public static string FileName(string assembly) =>
+        assembly.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
+            ? assembly
+            : assembly + ".dll";
 
     private static BuildFolder Open(string path, string full, GameRules game)
     {
@@ -63,7 +86,16 @@ internal sealed record BuildFolder(
         }
 
         string[] assemblies = [.. Directory.GetFiles(full, "*.dll").Order(StringComparer.Ordinal)];
-        if (!assemblies.Any(file => System.IO.Path.GetFileName(file) == MainAssembly))
+        if (
+            !assemblies.Any(file =>
+                System.IO.Path.GetFileName(file) is var name
+                && (
+                    name == MainAssembly
+                    || game.Assemblies.Select(FileName)
+                        .Contains(name, StringComparer.OrdinalIgnoreCase)
+                )
+            )
+        )
             throw new UserErrorException($"{path} has neither {MainAssembly} nor {NativeBinary}.");
         return new BuildFolder(label, full, false, assemblies)
         {

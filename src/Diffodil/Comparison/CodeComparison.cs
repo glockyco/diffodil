@@ -31,15 +31,13 @@ internal static class CodeComparison
             ? NativeBuilds.Read(older, newer)
             : ReadMono(older, newer);
         var changes = CodeComparer.Compare(before, after, sameBody);
-        string[] gameAssemblies = older.IsNative
-            ? [Path.GetFileNameWithoutExtension(BuildFolder.MainAssembly)]
-            :
-            [
-                .. older
-                    .Assemblies.Concat(newer.Assemblies)
-                    .Select(path => Path.GetFileNameWithoutExtension(path))
-                    .Distinct(StringComparer.Ordinal),
-            ];
+        string[] gameAssemblies =
+        [
+            .. older
+                .GameAssemblies.Concat(newer.GameAssemblies)
+                .Select(path => Path.GetFileNameWithoutExtension(path))
+                .Distinct(StringComparer.Ordinal),
+        ];
         var links = LinkReader.Read(project, before, after, gameAssemblies);
         var source = older.IsNative ? null : new SourceDiff(references);
         var users = links

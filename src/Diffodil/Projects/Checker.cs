@@ -106,6 +106,7 @@ internal sealed class Checker
             NoteAllDone(newer.Label);
         else
         {
+            NoteOtherCode();
             Compare("Code", () => CompareCode(older, newer));
             Compare("Data", () => CompareData(older.Label, newer.Label));
         }
@@ -251,6 +252,21 @@ internal sealed class Checker
             );
             return ($"{build}={_installed.Folder}", false);
         }
+    }
+
+    /// <summary>A project from before <c>init</c> looked for it can miss most of the game's code.</summary>
+    private void NoteOtherCode()
+    {
+        if (_installed is null || _project.Game.Assemblies.Count > 0)
+            return;
+        var names = GameCode.NamedAfter(
+            _installed.Manifest.Name,
+            GameCode.Others(CodeFolder(_installed))
+        );
+        if (names.Count > 0)
+            _notes.Add(
+                $"The code in {string.Join(", ", names)} was not compared, but probably belongs to the game. Add `assemblies = [{string.Join(", ", names.Select(name => $"\"{name}\""))}]` under [game] in {ProjectFile.FileName}."
+            );
     }
 
     private string CodeFolder(InstalledGame game) =>

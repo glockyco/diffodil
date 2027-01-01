@@ -79,7 +79,7 @@ root = "."
 app = 2382520 # the game's number in Steam
 store = "../builds" # optional: where to save builds
 folder = "server" # optional: a folder inside the game, such as a dedicated server
-assemblies = ["Game.Core"] # optional: more assemblies with the game's own code (Mono only)
+assemblies = ["Game.Core"] # optional: DLLs with the game's own code, besides Assembly-CSharp.dll
 files = ["resources/app.asar"] # optional: what to save of a game without Unity
 references = ["lib"] # optional: folders with other assemblies that your mods need
 unity_version = "6000.3.23f1" # optional: for IL2CPP builds that you saved without Diffodil
@@ -129,6 +129,14 @@ To link a text to the game's code, write the name in one of these ways:
 | `` `Player` `` or `<see cref="Player"/>`       | As a guess, if something in this class changed                                                        |
 | `server-scripts/Player.cs:Attack`              | Always. Use this to cite your source. You get a warning if there is no such member, type or text      |
 | `Source: server-scripts/Player.cs:Attack,Heal` | Always, for each of the members. You can add more in the comment lines below, such as `Pet.cs:Attack` |
+
+### Code outside of Assembly-CSharp.dll
+
+Unity puts the code of most games into `Assembly-CSharp.dll`, but some developers split it up. In
+Valheim, for example, most of it is in `assembly_valheim.dll`. `diffodil init` adds such a DLL if it
+is named after the game, and otherwise lists the DLLs with more code than `Assembly-CSharp.dll`. If
+one of them was written by the developers of the game, add it under `assemblies` and run
+`diffodil keep`. You don't see changes in DLLs that aren't listed there.
 
 ### Games without Steam
 

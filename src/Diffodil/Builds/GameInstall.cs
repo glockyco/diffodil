@@ -6,6 +6,15 @@ namespace Diffodil.Builds;
 /// <summary>The code files of an installed Unity game.</summary>
 internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, string? UnityVersion)
 {
+    // Unity puts at least one of them into the data folder of every game.
+    private static readonly string[] Contents =
+    [
+        "Managed",
+        "il2cpp_data",
+        "globalgamemanagers",
+        "data.unity3d",
+    ];
+
     public static GameInstall Find(string gameDirectory, IReadOnlyList<string> assemblies)
     {
         if (!Directory.Exists(gameDirectory))
@@ -14,7 +23,9 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
         if (dataFolders is not [string data])
             throw new UserErrorException(
                 dataFolders.Length == 0
-                    ? $"There is no Unity game in {gameDirectory}."
+                    ? InnerGame(gameDirectory) is { } inner
+                        ? $"There is no Unity game in {gameDirectory}, but there is one in its folder {inner}."
+                        : $"There is no Unity game in {gameDirectory}."
                     : $"There are several Unity games in {gameDirectory}: {string.Join(", ", dataFolders.Select(folder => Path.GetRelativePath(gameDirectory, folder)))}."
             );
 
@@ -33,27 +44,23 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
         List<string> files = [];
         if (File.Exists(native) && metadata is not null)
         {
-            if (assemblies.Count > 0)
-                throw new UserErrorException(
-                    "assemblies under [game] in diffodil.toml works only for a Mono game."
-                );
             files.AddRange([native, metadata]);
         }
-        else if (File.Exists(Path.Combine(managed, BuildFolder.MainAssembly)))
+        else if (HasMonoCode(managed))
         {
             files.AddRange(
-                assemblies
-                    .Prepend(BuildFolder.MainAssembly)
-                    .Select(name =>
-                        name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase)
-                            ? name
-                            : name + ".dll"
-                    )
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Select(name => Path.Combine(managed, name))
+                assemblies.Select(name => Path.Combine(managed, BuildFolder.FileName(name)))
             );
             if (files.Find(file => !File.Exists(file)) is { } missing)
                 throw new UserErrorException($"The game has no {missing}.");
+            string main = Path.Combine(managed, BuildFolder.MainAssembly);
+            if (File.Exists(main))
+                files.Insert(0, main);
+            files = [.. files.Distinct(StringComparer.OrdinalIgnoreCase)];
+            if (files.Count == 0)
+                throw new UserErrorException(
+                    $"There is no {BuildFolder.MainAssembly} in {managed}, so the game's code is in other DLLs there. Name them as assemblies under [game] in diffodil.toml."
+                );
         }
         else
         {
@@ -80,6 +87,12 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
 
     public static bool IsUnity(string gameDirectory)
     {
+        if (
+            Directory.Exists(gameDirectory)
+            && DataFolders(gameDirectory).ToArray() is [string data]
+            && HasMonoCode(Path.Combine(data, "Managed"))
+        )
+            return true;
         try
         {
             Find(gameDirectory, []);
@@ -91,6 +104,19 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
         }
     }
 
+    /// <summary>A folder in the game's own that has the Unity game, such as Windows, or null.</summary>
+    public static string? InnerGame(string gameDirectory) =>
+        Directory
+            .EnumerateDirectories(gameDirectory)
+            .FirstOrDefault(folder => DataFolders(folder).Any())
+            is { } inner
+            ? Path.GetFileName(inner)
+            : null;
+
+    private static bool HasMonoCode(string managed) =>
+        File.Exists(Path.Combine(managed, BuildFolder.MainAssembly))
+        || File.Exists(Path.Combine(managed, "UnityEngine.dll"));
+
     /// <summary>
     /// The folders such as Game_Data, or Game.app/Contents/Resources/Data on macOS. Unity 7 puts il2cpp_data beside them,
     /// which is another thing.
@@ -100,6 +126,8 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
             .EnumerateDirectories(gameDirectory, "*_Data")
             .Where(folder =>
                 !Path.GetFileName(folder).Equals("il2cpp_data", StringComparison.OrdinalIgnoreCase)
+                // Windows doesn't tell Game_Data from a folder such as extra_data that the game made itself.
+                && Contents.Any(name => Path.Exists(Path.Combine(folder, name)))
             )
             .Concat(
                 (

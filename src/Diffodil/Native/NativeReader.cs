@@ -19,8 +19,11 @@ internal sealed partial class NativeReader
     private readonly NativeImage _image;
     private readonly Dictionary<ulong, NativeCall> _calls = [];
 
-    public NativeReader(byte[] binary, LibCpp2IlContext game)
+    private readonly IReadOnlyList<string> _gameAssemblies;
+
+    public NativeReader(byte[] binary, LibCpp2IlContext game, IReadOnlyList<string> gameAssemblies)
     {
+        _gameAssemblies = gameAssemblies;
         _game = game;
         _image = new NativeImage(
             binary,
@@ -262,7 +265,10 @@ internal sealed partial class NativeReader
         );
         // The code of the game's own generic methods isn't compared, so a change has to show where they are called.
         bool isShape = generics.Exists(item =>
-            item.DeclaringType.DeclaringAssembly?.Name == NativeBuilds.GameImage
+            _gameAssemblies.Contains(
+                item.DeclaringType.DeclaringAssembly?.Name ?? "",
+                StringComparer.OrdinalIgnoreCase
+            )
         );
         var names = isShape
             ? new HashSet<string>(StringComparer.Ordinal)
