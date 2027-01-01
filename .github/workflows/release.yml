@@ -42,6 +42,10 @@ jobs:
       - name: Test with the sample
         run: scripts/smoke-test.sh release/diffodil-${{ matrix.runtime }}/diffodil
 
+      - name: Test the installer
+        if: runner.os != 'Windows'
+        run: scripts/test-install.sh release
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.runtime }}
