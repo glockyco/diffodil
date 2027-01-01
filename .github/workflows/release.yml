@@ -1,18 +1,27 @@
 name: Release
 
 # A tag such as v1.0.0 builds and tests the binaries and creates a draft of the release. Somebody checks the draft and
-# publishes it, and then publish.yml sends the package to NuGet.
+# publishes it, and then publish.yml sends the package to NuGet. Started by hand, it only builds and tests the binaries.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  # Not just VERSION, which .NET would read as a setting of its own.
+  RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0' }}
+
 jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
   binary:
     name: ${{ matrix.runtime }}
     runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
     strategy:
       matrix:
         include:
@@ -21,12 +30,20 @@ jobs:
           - runner: macos-15
             runtime: osx-arm64
           # An older system, because the binary needs at least the C library it was built with.
-          - runner: ubuntu-22.04
+          - runner: ubuntu-latest
+            container: ubuntu:22.04
             runtime: linux-x64
     defaults:
       run:
         shell: bash
     steps:
+      - name: Install what the container lacks
+        if: matrix.container
+        shell: sh
+        run: |
+          apt-get update
+          apt-get install --yes --no-install-recommends ca-certificates clang curl git libicu70 perl zlib1g-dev
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # The newest patch of .NET, because its runtime becomes a part of the binary.
@@ -37,7 +54,7 @@ jobs:
       - run: dotnet tool restore
 
       - name: Build
-        run: scripts/publish.sh "${{ matrix.runtime }}" "${GITHUB_REF_NAME#v}" release
+        run: scripts/publish.sh "${{ matrix.runtime }}" "${RELEASE_TAG#v}" release
 
       - name: Test with the sample
         run: scripts/smoke-test.sh release/diffodil-${{ matrix.runtime }}/diffodil
@@ -55,7 +72,8 @@ jobs:
           if-no-files-found: error
 
   draft:
-    needs: binary
+    if: github.ref_type == 'tag'
+    needs: [tests, binary]
     runs-on: ubuntu-latest
     permissions:
       contents: write
