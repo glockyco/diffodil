@@ -389,6 +389,57 @@ public sealed class CommandTests : IDisposable
     }
 
     [Fact]
+    public void ChecksTheInstalledGameWhenItCannotBeSaved()
+    {
+        Init();
+        string builds = _folder.At("builds");
+        string config = _folder.At("project", ProjectFile.FileName);
+        string text = File.ReadAllText(config);
+        UpdateWithChanges();
+        // A file where the builds belong stands for a folder that a sandbox protects.
+        Directory.Move(builds, _folder.At("kept"));
+        File.WriteAllText(builds, "");
+        string answer = Expect(0, "check", "--from", "100=" + _folder.At("kept", "100"));
+        Assert.Contains("build 100 to 200: 3 open changes", answer, StringComparison.Ordinal);
+        Assert.Contains("Build 200 could not be saved", answer, StringComparison.Ordinal);
+        Assert.Contains("diffodil keep", answer, StringComparison.Ordinal);
+        Assert.Contains("return gold", Expect(0, "show", "Shop.Price"), StringComparison.Ordinal);
+        string error = Expect(2, "keep");
+        Assert.StartsWith("error: ", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("   at ", error, StringComparison.Ordinal);
+        Assert.Equal(text, File.ReadAllText(config));
+    }
+
+    [Fact]
+    public void TakesTheNumberOfTheInstalledBuild()
+    {
+        Init();
+        UpdateWithChanges();
+        Assert.Contains(
+            "build 100 to 200: 3 open changes",
+            Expect(0, "check", "--from", "100", "--to", "200"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void CutsALongListOfFiles()
+    {
+        for (int index = 0; index < 9; index++)
+            _folder.Write($"project/docs/note{index}.md", "Shop.Price\n");
+        Init();
+        UpdateWithChanges();
+        string answer = Expect(0, "check");
+        Assert.Contains(
+            "    and 6 more: diffodil show Shop.Price",
+            answer,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("docs/note8.md", Expect(0, "check", "--all"), StringComparison.Ordinal);
+        Assert.Contains("docs/note8.md", Expect(0, "show", "Shop.Price"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EndsWithOneOnlyWhenAskedTo()
     {
         Init();

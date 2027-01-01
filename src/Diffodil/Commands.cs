@@ -147,7 +147,7 @@ internal static class Commands
                     project,
                     new CheckOptions(parsed.GetValue(from), parsed.GetValue(to))
                 );
-                result.Save(project.Folder);
+                result = result.TrySave(project.Folder);
                 Print(
                     parsed.GetValue(AsJson)
                         ? Result.ToJson(result.WithoutCode())
@@ -330,7 +330,8 @@ internal static class Commands
         {
             return run();
         }
-        catch (UserErrorException error)
+        catch (Exception error)
+            when (error is UserErrorException or UnauthorizedAccessException or IOException)
         {
             Console.Error.WriteLine($"error: {PlainText.Escape(error.Message)}");
             return CouldNotRun;

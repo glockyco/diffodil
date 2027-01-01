@@ -115,9 +115,10 @@ internal static partial class Initializer
             var kept = Checker.Keep(project, game);
             return $"Build: {kept.BuildId} is saved in {kept.Folder}. You can compare the next update with it.";
         }
-        catch (UserErrorException error)
+        catch (Exception error)
+            when (error is UserErrorException or UnauthorizedAccessException or IOException)
         {
-            return $"Build: not kept. {error.Message}";
+            return $"Build: not saved. {error.Message}";
         }
     }
 

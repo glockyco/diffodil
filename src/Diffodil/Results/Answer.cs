@@ -16,6 +16,7 @@ internal sealed class Answer(bool all)
     private const int Reserve = 1500;
     private const int ShortText = 160;
     private const int FewPlaces = 4;
+    private const int MostFiles = 5;
 
     private readonly List<string> _lines = [];
     private int _length;
@@ -118,8 +119,11 @@ internal sealed class Answer(bool all)
         if (linked.Length == 0)
             return;
         Section($"Linked to your files ({linked.Length}):", []);
-        AddList(linked, Linked, _length + (Limit - Reserve - _length) * 2 / 3, left =>
-            $"  and {left.Count} more: diffodil show --linked"
+        AddList(
+            linked,
+            change => Linked(change, all ? int.MaxValue : MostFiles),
+            _length + (Limit - Reserve - _length) * 2 / 3,
+            left => $"  and {left.Count} more: diffodil show --linked"
         );
     }
 
@@ -222,11 +226,18 @@ internal sealed class Answer(bool all)
             );
     }
 
-    private static string Linked(Change change) =>
-        string.Join(
-            '\n',
-            Places(change).Select(place => $"    {place}").Prepend($"  {Line(change)}")
-        );
+    /// <summary>A change with the files that depend on it. Long lists are cut, or a few changes would fill the whole answer.</summary>
+    private static string Linked(Change change, int most)
+    {
+        string[] places = [.. Places(change)];
+        // One more line is no longer than saying that there is one more.
+        int shown = places.Length <= most + 1 ? places.Length : most;
+        List<string> lines = [$"  {Line(change)}"];
+        lines.AddRange(places.Take(shown).Select(place => $"    {place}"));
+        if (shown < places.Length)
+            lines.Add($"    and {places.Length - shown} more: diffodil show {change.Name}");
+        return string.Join('\n', lines);
+    }
 
     /// <summary>One line for a change, with its text when that is short.</summary>
     private static string Line(Change change)

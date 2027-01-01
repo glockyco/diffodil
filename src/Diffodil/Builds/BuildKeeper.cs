@@ -17,6 +17,10 @@ internal static class BuildKeeper
         manifest.RequireFinishedUpdate();
         var install = GameInstall.Find(gameDirectory, assemblies);
         string target = Path.Combine(store, manifest.BuildId);
+        // Most checks find the build already there. They must not need to write, because the sandbox of a coding agent often
+        // allows that only in the project.
+        if (Has(target, manifest, install))
+            return new KeepResult(target, manifest.BuildId, false);
         Directory.CreateDirectory(store);
         string staging = Path.Combine(store, $".{manifest.BuildId}-{Guid.NewGuid():N}");
         Directory.CreateDirectory(staging);
@@ -46,6 +50,21 @@ internal static class BuildKeeper
                 Directory.Delete(staging, recursive: true);
         }
     }
+
+    /// <summary>Whether a folder holds exactly the installed code files, also by its own list.</summary>
+    private static bool Has(string target, AppManifest manifest, GameInstall install) =>
+        Directory.Exists(target)
+        && BuildInfo.Read(target) is { } known
+        && known.AppId == manifest.AppId
+        && install.CodeFiles.All(source =>
+        {
+            string name = Path.GetFileName(source);
+            string kept = Path.Combine(target, name);
+            return known.Files.TryGetValue(name, out var recorded)
+                && File.Exists(kept)
+                && BuildInfo.Describe(kept) == recorded
+                && BuildInfo.Describe(source) == recorded;
+        });
 
     private static bool Merge(
         string staging,

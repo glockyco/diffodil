@@ -49,14 +49,24 @@ internal sealed class Checker
         // A pattern that finds nothing stops the check, because it would hide links.
         foreach (var patterns in new[] { _project.Mods, _project.Text }.Concat(_project.Structured))
             patterns?.Find(_project.Root);
-        if (options.To is null)
-            KeepInstalled();
         var store = _project.OpenStore();
-        string to = options.To
+        string? unsaved = null;
+        if (
+            options.To is null
+            || options.To == _installed?.Manifest.BuildId
+                && !store.Builds.Contains(options.To, StringComparer.Ordinal)
+        )
+        {
+            unsaved = KeepInstalled();
+            store = _project.OpenStore();
+        }
+
+        string to = unsaved
+            ?? options.To
             ?? (store.Builds is [.., var newest] ? newest : throw NoBuild(store));
         var done = DoneFile.Load(_project.Folder);
-        string? from = options.From ?? Start(store, done, to);
         var newer = Open(store, to);
+        string? from = options.From ?? Start(store, done, newer.Label);
         var older = from is null ? null : Open(store, from);
         bool isHandled =
             older is not null
@@ -64,7 +74,12 @@ internal sealed class Checker
             && older.Assemblies.SequenceEqual(newer.Assemblies, StringComparer.Ordinal);
         if (older is null)
             _notChecked.Add(
-                $"Code and data, because there is no build before {newer.Label} in {store.Folder}. Build {newer.Label} is saved now, so you can compare the next update with it."
+                $"Code and data, because there is no build before {newer.Label} in {store.Folder}."
+                    + (
+                        unsaved is null
+                            ? $" Build {newer.Label} is saved now, so you can compare the next update with it."
+                            : ""
+                    )
             );
         else if (isHandled)
             _notes.Add(
@@ -118,7 +133,8 @@ internal sealed class Checker
         }
     }
 
-    private void KeepInstalled()
+    /// <summary>Saves the installed build. Returns where it is when it can only be read from the game's own folder.</summary>
+    private string? KeepInstalled()
     {
         if (_installed is null)
         {
@@ -127,7 +143,7 @@ internal sealed class Checker
                     ? $"{ProjectFile.FileName} has no game number under [game] app, so only saved builds can be compared."
                     : $"Steam game {_project.Game.App} is not installed here, so only saved builds can be compared."
             );
-            return;
+            return null;
         }
 
         try
@@ -140,6 +156,16 @@ internal sealed class Checker
         {
             _notChecked.Add($"The installed build: {error.Message}");
         }
+        catch (Exception error) when (error is UnauthorizedAccessException or IOException)
+        {
+            string build = _installed.Manifest.BuildId;
+            _notes.Add(
+                $"Build {build} could not be saved, so it was read from the game's folder. Steam deletes it with the next update. Run `diffodil keep` before then, outside of a sandbox. ({error.Message})"
+            );
+            return $"{build}={_installed.Folder}";
+        }
+
+        return null;
     }
 
     public static KeepResult Keep(ProjectFile project, InstalledGame game) =>

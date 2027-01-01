@@ -118,6 +118,27 @@ internal sealed record Result(
         File.WriteAllText(Path.Combine(folder, FileName), ToJson(this));
     }
 
+    /// <summary>Saves the result, or says in it why that failed, so that what was found isn't lost.</summary>
+    public Result TrySave(string project)
+    {
+        try
+        {
+            Save(project);
+            return this;
+        }
+        catch (Exception error) when (error is UnauthorizedAccessException or IOException)
+        {
+            return this with
+            {
+                Notes =
+                [
+                    .. Notes,
+                    $"The result could not be saved, so `show` and `done` don't know it: {error.Message}",
+                ],
+            };
+        }
+    }
+
     /// <summary>The last result, or null when there is none that this version can read.</summary>
     public static Result? TryLoad(string project)
     {

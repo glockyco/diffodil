@@ -61,6 +61,19 @@ public sealed class KeepTests : IDisposable
         Assert.False(Keep("Extra").Added);
     }
 
+    [Fact]
+    public void WritesNothingWhenTheBuildIsThere()
+    {
+        Keep();
+        string kept = _folder.At("store", "100");
+        DateTime before = Directory.GetLastWriteTimeUtc(_folder.At("store"));
+        Assert.False(Keep().Added);
+        Assert.Equal(before, Directory.GetLastWriteTimeUtc(_folder.At("store")));
+        // A damaged copy still shows.
+        File.WriteAllText(Path.Combine(kept, "Assembly-CSharp.dll"), "code 2");
+        Assert.Throws<UserErrorException>(() => Keep());
+    }
+
     [Theory]
     [InlineData("game/Game_Data")]
     [InlineData("game")] // Unity 7

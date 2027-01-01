@@ -52,6 +52,9 @@ Output is cut after 8,000 characters. Add `--all` to see everything, or `--json`
 The exit code is 0 if the command worked and 2 if it didn't. Use `check --exit-code` if you want
 exit code 1 for open changes and broken mods.
 
+Builds are saved outside of the project. If you run in a sandbox that doesn't allow this, the check
+still works, but you see a note. Ask the person to run `diffodil keep` before the next update.
+
 The last result is saved in `.diffodil`. Don't publish this folder, because there is code from the
 game in it. It is ignored by Git.
 
