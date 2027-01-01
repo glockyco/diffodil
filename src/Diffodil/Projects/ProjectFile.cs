@@ -51,6 +51,33 @@ internal sealed class ProjectFile
             ? FullPath(export.Replace("{build}", build, StringComparison.Ordinal))
             : null;
 
+    /// <summary>The numbers of the builds whose data was exported, oldest first.</summary>
+    public IReadOnlyList<string> ExportedBuilds()
+    {
+        const string Number = "{build}";
+        if (ExportOf(Number) is not { } pattern)
+            return [];
+        int start = pattern.IndexOf(Number, StringComparison.Ordinal);
+        if (start < 0)
+            return [];
+        // The number stands in the name of a folder or file, such as build-100.sqlite.
+        string parent = Path.GetDirectoryName(pattern[..start] + "x")!;
+        int before = start - Path.Join(parent, "x").Length + 1;
+        return Directory.Exists(parent)
+            ?
+            [
+                .. Directory
+                    .EnumerateFileSystemEntries(parent)
+                    .Select(path => Path.GetFileName(path))
+                    .Where(name => name.Length > before)
+                    .Select(name => string.Concat(name[before..].TakeWhile(char.IsAsciiDigit)))
+                    .Where(build => BuildStore.IsBuild(build) && Path.Exists(ExportOf(build)))
+                    .Distinct(StringComparer.Ordinal)
+                    .Order(BuildStore.ByNumber),
+            ]
+            : [];
+    }
+
     /// <summary>A path from the file as a full one. A leading ~ stands for the home folder.</summary>
     public string FullPath(string path) => Path.GetFullPath(ExpandHome(path), Root);
 
@@ -97,6 +124,13 @@ internal sealed class ProjectFile
         project.SetFolder(Path.GetDirectoryName(Path.GetFullPath(path))!);
         if (!Directory.Exists(project.Root))
             throw new UserErrorException($"{path}: the root folder {project.Root} was not found.");
+        if (
+            project.Data.Export is { } export
+            && !export.Contains("{build}", StringComparison.Ordinal)
+        )
+            throw new UserErrorException(
+                $"{path}: export under [data] needs {{build}} in place of the build number, such as \"exports/{{build}}/game.sqlite\"."
+            );
         return project;
     }
 
@@ -198,6 +232,8 @@ internal class FilePatterns
             [
                 .. matcher
                     .GetResultsInFullPath(root)
+                    // Editors such as Emacs leave links that lead nowhere beside an open file.
+                    .Where(File.Exists)
                     .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/')),
             ];
             if (matches.Length == 0)

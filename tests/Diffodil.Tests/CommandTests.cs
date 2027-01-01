@@ -1,5 +1,6 @@
 using Diffodil.Builds;
 using Diffodil.Projects;
+using Diffodil.Results;
 
 namespace Diffodil.Tests;
 
@@ -161,7 +162,7 @@ public sealed class CommandTests : IDisposable
         File.Delete(_folder.At("project/exports/100.sqlite"));
         _folder.Write("project/data/100/items.json", "[]");
         _folder.Write("project/data/100/shops.json", "[]");
-        Assert.Contains("Data: data/{build}.", Init(), StringComparison.Ordinal);
+        Assert.Contains("Data: data/{build} (builds: 100).", Init(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -655,5 +656,218 @@ public sealed class CommandTests : IDisposable
         Assert.Contains("diffodil init", Expect(2, "check"), StringComparison.Ordinal);
         Init();
         Assert.Contains("diffodil check", Expect(2, "show", "Shop"), StringComparison.Ordinal);
+    }
+
+    private string Export(string build) => _folder.At("project", "exports", $"{build}.sqlite");
+
+    private DoneFile Done() => DoneFile.Load(_folder.At("project"));
+
+    [Fact]
+    public void WaitsForDataThatWasNotExportedYet()
+    {
+        Init();
+        UpdateWithChanges();
+        File.Move(Export("200"), _folder.At("later"));
+        Expect(0, "check");
+        string answer = Expect(0, "done", "--rest", "--note", "Code only");
+        Assert.Contains("there is no export of build 200", answer, StringComparison.Ordinal);
+        Assert.Equal("100", Done().Build);
+
+        File.Move(_folder.At("later"), Export("200"));
+        Assert.Contains("1 open change,", Expect(0, "check"), StringComparison.Ordinal);
+        Expect(0, "done", "--rest", "--note", "Data too");
+        Assert.Equal("200", Done().Build);
+    }
+
+    [Fact]
+    public void GoesOnWithoutAPartWhenToldTo()
+    {
+        Init();
+        UpdateWithChanges();
+        File.Delete(Export("200"));
+        Expect(0, "check");
+        Expect(0, "done", "--rest", "--accept-unchecked", "--note", "No export possible");
+        Assert.Equal("200", Done().Build);
+    }
+
+    [Fact]
+    public void DoesNotWaitForAnOldExportThatNobodyHas()
+    {
+        Init();
+        UpdateWithChanges();
+        File.Delete(Export("100"));
+        Assert.Contains(
+            "no export of the old build 100",
+            Expect(0, "check"),
+            StringComparison.Ordinal
+        );
+        Expect(0, "done", "--rest", "--note", "Done");
+        Assert.Equal("200", Done().Build);
+    }
+
+    [Fact]
+    public void KeepsWhatOthersMarkedAsDone()
+    {
+        Init();
+        UpdateWithChanges();
+        Expect(0, "check");
+        string project = _folder.At("project");
+        string[] names = ["Shop.Price", "Shop.Stock", "items/cap"];
+        Parallel.ForEach(names, name =>
+            Recorder.Run(project, new DoneOptions([name], false, false, $"Did {name}"))
+        );
+        Assert.Equal(names, Done().Changes.Select(item => item.Name).Order(StringComparer.Ordinal));
+        Assert.Equal("200", Done().Build);
+
+        // What a colleague committed counts without another check.
+        Update("300", Game, Exported);
+        Expect(0, "check");
+        var open = Result.Load(project).Changes;
+        new DoneFile("200", [new Handled(open[0].Name, open[0].Id, "By a colleague")]).Save(
+            project
+        );
+        Assert.Contains(
+            "2 changes are still open",
+            Expect(0, "done", open[0].Name, "--note", "@me too"),
+            StringComparison.Ordinal
+        );
+        Assert.Contains("Done: @me too", Expect(0, "show", open[0].Name), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void KeepsTheStartWhenOtherBuildsWereCompared()
+    {
+        Init();
+        UpdateWithChanges();
+        Expect(0, "check");
+        Expect(0, "done", "Shop.Price", "--note", "Done");
+        Update("300", Game, Exported);
+        Expect(0, "check", "--from", "200", "--to", "300");
+        string answer = Expect(0, "done", "--rest", "--note", "Done");
+        Assert.Contains("since build 100 are not all done", answer, StringComparison.Ordinal);
+        Assert.Equal("100", Done().Build);
+        Assert.Contains("build 100 to 300", Expect(0, "check"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SaysThatTheStartIsNotHere()
+    {
+        Init();
+        UpdateWithChanges();
+        // Somebody solved a merge conflict by keeping both sides.
+        _folder.Write(
+            "project/diffodil.done.json",
+            """{ "build": "50", "changes": [{ "name": "a", "id": "1", "note": "x" }, { "name": "a", "id": "1", "note": "y" }] }"""
+        );
+        string answer = Expect(0, "check");
+        Assert.Contains("The changes since build 50", answer, StringComparison.Ordinal);
+        Assert.Contains("build 100 to 200", answer, StringComparison.Ordinal);
+        Expect(0, "done", "--rest", "--note", "Done");
+        Assert.Equal("50", Done().Build);
+
+        _folder.Write("project/diffodil.done.json", """{ "build": "50" }""");
+        Assert.Contains("unreadable", Expect(2, "check"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ChecksTheInstalledBuildAfterAReturnToAnOlderOne()
+    {
+        Init();
+        UpdateWithChanges();
+        Expect(0, "check");
+        Expect(0, "done", "--rest", "--note", "Done");
+        Update("100", Game, Exported);
+        File.Copy(_folder.At("builds/100/Assembly-CSharp.dll"), Installed, overwrite: true);
+        Assert.Contains(
+            "build 200 to 100: 3 open changes",
+            Expect(0, "check"),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void DoesNotClaimToHaveSavedWhatItDidNot()
+    {
+        Init();
+        string answer = Expect(0, "check", "--to", "50=" + Installed);
+        Assert.Contains("no build before 50", answer, StringComparison.Ordinal);
+        Assert.DoesNotContain("is saved now", answer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TellsWhatToDoWhenTheBuildIsNotSaved()
+    {
+        string manifest = _folder.At("steam/steamapps/appmanifest_42.acf");
+        string text = File.ReadAllText(manifest);
+        File.WriteAllText(manifest, text.Replace("\"4\"", "\"1026\"", StringComparison.Ordinal));
+        string answer = Init();
+        Assert.Contains("Build: NOT SAVED.", answer, StringComparison.Ordinal);
+        Assert.Contains("Next:\n  diffodil keep", answer, StringComparison.Ordinal);
+    }
+
+    /// <summary>Only the data of a game with another engine can be compared, when somebody exports it.</summary>
+    [Fact]
+    public void ComparesTheDataOfAGameWithoutUnity()
+    {
+        Directory.Delete(_folder.At("steam/steamapps/common/Marsh/Marsh_Data"), recursive: true);
+        Assert.Contains("--export", Expect(2, "init"), StringComparison.Ordinal);
+        Assert.Contains("--export", Expect(2, "init", "--game", "Marsh"), StringComparison.Ordinal);
+        string first = Expect(0, "init", "--game", "Marsh", "--export", "exports/{build}.sqlite");
+        Assert.Contains("builds: 100", first, StringComparison.Ordinal);
+        Assert.Contains("no export before build 100", Expect(0, "check"), StringComparison.Ordinal);
+
+        _folder.Write(
+            "steam/steamapps/appmanifest_42.acf",
+            File.ReadAllText(_folder.At("steam/steamapps/appmanifest_42.acf"))
+                .Replace("\"100\"", "\"200\"", StringComparison.Ordinal)
+        );
+        Assert.Contains("no export of build 200", Expect(0, "check"), StringComparison.Ordinal);
+        _folder.Database(
+            "project/exports/200.sqlite",
+            Exported + "UPDATE items SET price = 4 WHERE id = 'cap';"
+        );
+        string answer = Expect(0, "check");
+        Assert.Contains(
+            "Marsh, build 100 to 200: 1 open change, 1 linked",
+            answer,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("mentioned in docs/shop.md:2", answer, StringComparison.Ordinal);
+        Assert.Contains("not a Unity game", answer, StringComparison.Ordinal);
+        Assert.Contains("nothing named Shop", Expect(0, "show", "Shop"), StringComparison.Ordinal);
+        Expect(0, "done", "--rest", "--note", "Done");
+        Assert.Contains("up to build 200 are done", Expect(0, "check"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WritesAFileThatItCanRead()
+    {
+        _folder.Write("project/docs/OLD.MD", "Shop.Price\n");
+        Expect(0, "init", "--store", "..\\O'Brien \"x\"");
+        string text = File.ReadAllText(_folder.At("project", ProjectFile.FileName));
+        Assert.Contains("docs/**/*.MD", text, StringComparison.Ordinal);
+        Assert.Equal(
+            "..\\O'Brien \"x\"",
+            ProjectFile.Read(_folder.At("project", ProjectFile.FileName)).Game.Store
+        );
+    }
+
+    [Fact]
+    public void ShowsRowsWithANumberAsTheirKey()
+    {
+        Init();
+        _folder.Write(
+            "project/diffodil.toml",
+            "[game]\napp = 42\nstore = \"../builds\"\n[data]\nexport = \"json/{build}\"\n"
+        );
+        foreach (string build in new[] { "100", "200" })
+            _folder.Write(
+                $"project/json/{build}/sub/gear.json",
+                $$"""[{ "id": 1, "name": "Axe" }, { "id": 2, "name": "Saw", "price": {{build}} }]"""
+            );
+        UpdateWithChanges();
+        Expect(0, "check");
+        Assert.Contains("Axe", Expect(0, "show", "sub/gear/1"), StringComparison.Ordinal);
+        Assert.Contains("nothing named 1", Expect(0, "show", "1"), StringComparison.Ordinal);
     }
 }

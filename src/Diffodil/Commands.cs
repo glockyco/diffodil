@@ -32,9 +32,13 @@ internal static class Commands
 
     public static int Run(string[] arguments)
     {
-        var parsed = Create().Parse(arguments);
+        // A note can start with @, which would name a file with more arguments otherwise.
+        var parsed = Create()
+            .Parse(arguments, new ParserConfiguration { ResponseFileTokenReplacer = null });
         if (parsed.Errors.Count == 0)
-            return parsed.Invoke();
+            return parsed.Invoke(
+                new InvocationConfiguration { EnableDefaultExceptionHandler = false }
+            );
         foreach (var error in parsed.Errors)
             Console.Error.WriteLine($"error: {error.Message}");
         string command =
@@ -244,6 +248,11 @@ internal static class Commands
             Arity = ArgumentArity.ZeroOrMore,
         };
         Option<bool> rest = new("--rest") { Description = "Every change that is still open" };
+        Option<bool> acceptUnchecked = new("--accept-unchecked")
+        {
+            Description =
+                "Compare the next update with the new build although a part of the last check could not run",
+        };
         Option<string> note = new("--note")
         {
             Description = "What you did, or why you didn't have to do anything",
@@ -256,6 +265,7 @@ internal static class Commands
         {
             names,
             rest,
+            acceptUnchecked,
             note,
         };
         command.SetAction(parsed =>
@@ -265,9 +275,12 @@ internal static class Commands
                 Print(
                     Recorder.Run(
                         project.Folder,
-                        parsed.GetRequiredValue(names),
-                        parsed.GetValue(rest),
-                        parsed.GetRequiredValue(note)
+                        new DoneOptions(
+                            parsed.GetRequiredValue(names),
+                            parsed.GetValue(rest),
+                            parsed.GetValue(acceptUnchecked),
+                            parsed.GetRequiredValue(note)
+                        )
                     )
                 );
                 return Ran;
@@ -334,6 +347,14 @@ internal static class Commands
             when (error is UserErrorException or UnauthorizedAccessException or IOException)
         {
             Console.Error.WriteLine($"error: {PlainText.Escape(error.Message)}");
+            return CouldNotRun;
+        }
+        catch (Exception error)
+        {
+            // Only a mistake in Diffodil ends up here. The exit code must not look like open changes.
+            Console.Error.WriteLine(
+                $"error: Diffodil failed unexpectedly. Please report this at https://github.com/glockyco/diffodil/issues, without code or data of the game.\n{PlainText.Escape(error.ToString())}"
+            );
             return CouldNotRun;
         }
     }

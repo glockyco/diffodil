@@ -14,8 +14,7 @@ internal sealed class BuildStore(string folder)
                     .GetDirectories(folder)
                     .Select(path => Path.GetFileName(path))
                     .Where(IsBuild)
-                    .OrderBy(name => name.Length)
-                    .ThenBy(name => name, StringComparer.Ordinal),
+                    .Order(ByNumber),
             ]
             : [];
 
@@ -47,8 +46,14 @@ internal sealed class BuildStore(string folder)
         );
     }
 
-    /// <summary>The newest build that is older than this one, or null when none is.</summary>
-    public string? Before(string build) => Builds.TakeWhile(item => item != build).LastOrDefault();
+    /// <summary>Build numbers from the oldest to the newest. They can have more digits than any number type.</summary>
+    public static Comparer<string> ByNumber { get; } =
+        Comparer<string>.Create(
+            (left, right) =>
+                left.Length != right.Length
+                    ? left.Length.CompareTo(right.Length)
+                    : string.CompareOrdinal(left, right)
+        );
 
-    private static bool IsBuild(string name) => name.Length > 0 && name.All(char.IsAsciiDigit);
+    public static bool IsBuild(string name) => name.Length > 0 && name.All(char.IsAsciiDigit);
 }

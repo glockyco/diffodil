@@ -23,7 +23,11 @@ internal sealed record BuildInfo(
             return null;
         try
         {
-            return JsonSerializer.Deserialize(File.ReadAllText(path), DiffodilJson.Files.BuildInfo);
+            var info = JsonSerializer.Deserialize(
+                File.ReadAllText(path),
+                DiffodilJson.Files.BuildInfo
+            );
+            return info?.Files is null ? throw new JsonException("it has no \"files\"") : info;
         }
         catch (JsonException error)
         {
@@ -32,7 +36,7 @@ internal sealed record BuildInfo(
     }
 
     public void Write(string folder) =>
-        File.WriteAllText(
+        SafeFile.Write(
             Path.Combine(folder, FileName),
             JsonSerializer.Serialize(this, DiffodilJson.Files.BuildInfo) + "\n"
         );

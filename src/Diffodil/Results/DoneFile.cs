@@ -9,7 +9,7 @@ internal sealed record Handled(string Name, string Id, string Note);
 /// What was handled, in <c>diffodil.done.json</c> beside diffodil.toml. Another session or computer continues from it.
 /// </summary>
 /// <param name="Build">The build that the next comparison starts from: the last one whose changes were all handled.</param>
-/// <param name="Changes">The handled changes of the current comparison.</param>
+/// <param name="Changes">The handled changes since that build.</param>
 internal sealed record DoneFile(string? Build, IReadOnlyList<Handled> Changes)
 {
     public const string FileName = "diffodil.done.json";
@@ -21,8 +21,13 @@ internal sealed record DoneFile(string? Build, IReadOnlyList<Handled> Changes)
             return new DoneFile(null, []);
         try
         {
-            return JsonSerializer.Deserialize(File.ReadAllText(path), DiffodilJson.Files.DoneFile)
-                ?? throw new JsonException("it is empty");
+            var file = JsonSerializer.Deserialize(
+                File.ReadAllText(path),
+                DiffodilJson.Files.DoneFile
+            );
+            return file?.Changes is null
+                ? throw new JsonException("it has no list of \"changes\"")
+                : file;
         }
         catch (JsonException error)
         {
@@ -31,7 +36,7 @@ internal sealed record DoneFile(string? Build, IReadOnlyList<Handled> Changes)
     }
 
     public void Save(string project) =>
-        File.WriteAllText(
+        SafeFile.Write(
             Path.Combine(project, FileName),
             JsonSerializer.Serialize(this, DiffodilJson.Files.DoneFile) + "\n"
         );
@@ -39,7 +44,10 @@ internal sealed record DoneFile(string? Build, IReadOnlyList<Handled> Changes)
     /// <summary>The changes with the notes of those that were handled.</summary>
     public IReadOnlyList<Change> Mark(IEnumerable<Change> changes)
     {
-        var notes = Changes.ToDictionary(item => (item.Name, item.Id), item => item.Note);
+        // Somebody who solves a merge conflict by keeping both sides can leave an entry twice.
+        Dictionary<(string, string), string> notes = [];
+        foreach (var item in Changes)
+            notes[(item.Name, item.Id)] = item.Note;
         return
         [
             .. changes.Select(change =>
@@ -51,14 +59,24 @@ internal sealed record DoneFile(string? Build, IReadOnlyList<Handled> Changes)
         ];
     }
 
-    /// <summary>The file after a comparison's changes were marked. When none is open, the new build becomes the start.</summary>
-    public DoneFile After(Result result) =>
-        new(
-            result.Changes.All(change => !change.IsOpen) ? result.New : Build ?? result.Old,
+    /// <summary>The file with more handled changes. It keeps all others, because somebody else may have added them.</summary>
+    public DoneFile With(IReadOnlyCollection<Change> handled, string note)
+    {
+        var added = handled.Select(change => (change.Name, change.Id)).ToHashSet();
+        return this with
+        {
+            Changes =
             [
-                .. result
-                    .Changes.Where(change => !change.IsOpen)
-                    .Select(change => new Handled(change.Name, change.Id, change.Note!)),
-            ]
+                .. Changes.Where(item => !added.Contains((item.Name, item.Id))),
+                .. handled.Select(change => new Handled(change.Name, change.Id, note)),
+            ],
+        };
+    }
+
+    /// <summary>The file once every change of a result is handled. The next comparison then starts from the new build.</summary>
+    public static DoneFile After(Result result) =>
+        new(
+            result.New,
+            [.. result.Changes.Select(change => new Handled(change.Name, change.Id, change.Note!))]
         );
 }

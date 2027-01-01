@@ -162,26 +162,27 @@ internal static class Viewer
     {
         if (result.Sources.Data is not { } path || !(File.Exists(path) || Directory.Exists(path)))
             return null;
-        int slash = name.IndexOf('/');
-        string wanted = name[(slash + 1)..];
+        // The name of a table can have a slash too, when the export is a folder with folders in it.
+        bool IsIn(string table) => name.StartsWith(table + "/", StringComparison.OrdinalIgnoreCase);
         List<string> found = [];
-        foreach (var table in DataBuild.Read(path).Tables.Values)
+        var tables = DataBuild
+            .Read(path, table => !project.Data.Ignores(table))
+            .Tables.Values.ToArray();
+        bool namesTable = tables.Any(table => IsIn(table.Name));
+        string wanted = name;
+        foreach (var table in tables.Where(table => !namesTable || IsIn(table.Name)))
         {
-            if (
-                project.Data.Ignores(table.Name)
-                || slash > 0
-                    && !table.Name.Equals(name[..slash], StringComparison.OrdinalIgnoreCase)
-            )
-                continue;
+            wanted = namesTable ? name[(table.Name.Length + 1)..] : name;
             foreach (object?[] row in table.Rows)
             {
-                // A record is known by its key or its name, which stand among the first columns.
+                // A record is known by its key or its name, which stand among the first columns. Without the table, a number
+                // could mean anything.
                 if (
                     !row.Take(8)
                         .Any(cell =>
-                            cell is string text
+                            (cell is string || namesTable && cell is long)
                             && DataText
-                                .Line(text)
+                                .Line(Cells.Text(cell))
                                 .Equals(wanted, StringComparison.OrdinalIgnoreCase)
                         )
                 )

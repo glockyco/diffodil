@@ -34,6 +34,7 @@ internal sealed class Checker
     private readonly List<ModOutcome> _mods = [];
     private IReadOnlyList<string> _deadLinks = [];
     private IReadOnlyList<string> _empty = [];
+    private bool _isComplete = true;
 
     private Checker(ProjectFile project)
     {
@@ -49,25 +50,42 @@ internal sealed class Checker
         // A pattern that finds nothing stops the check, because it would hide links.
         foreach (var patterns in new[] { _project.Mods, _project.Text }.Concat(_project.Structured))
             patterns?.Find(_project.Root);
-        var store = _project.OpenStore();
-        string? unsaved = null;
-        if (
-            options.To is null
-            || options.To == _installed?.Manifest.BuildId
-                && !store.Builds.Contains(options.To, StringComparer.Ordinal)
+        return HasCode(options) ? CompareBuilds(options) : CompareExports(options);
+    }
+
+    /// <summary>Whether there is a Unity game to read. Exported data can be compared without one.</summary>
+    private bool HasCode(CheckOptions options) =>
+        _project.Data.Export is null
+        || new[] { options.From, options.To }.Any(build =>
+            build is not null && !BuildStore.IsBuild(build)
         )
+        || _project.OpenStore().Builds.Count > 0
+        || (
+            _installed is null
+                ? _project.ExportedBuilds().Count == 0
+                : GameInstall.IsUnity(CodeFolder(_installed))
+        );
+
+    private Result CompareBuilds(CheckOptions options)
+    {
+        var store = _project.OpenStore();
+        string? installed = null;
+        bool isSaved = false;
+        if (options.To is null || options.To == _installed?.Manifest.BuildId)
         {
-            unsaved = KeepInstalled();
+            (installed, isSaved) = KeepInstalled();
             store = _project.OpenStore();
         }
 
-        string to = unsaved
+        string to = installed
             ?? options.To
             ?? (store.Builds is [.., var newest] ? newest : throw NoBuild(store));
-        var done = DoneFile.Load(_project.Folder);
         var newer = Open(store, to);
-        string? from = options.From ?? Start(store, done, newer.Label);
-        var older = from is null ? null : Open(store, from);
+        string? from = options.From ?? Start(store.Builds, newer.Label);
+        var older =
+            from is null ? null
+            : from == newer.Label ? newer
+            : Open(store, from);
         bool isHandled =
             older is not null
             && older.Path == newer.Path
@@ -76,32 +94,62 @@ internal sealed class Checker
             _notChecked.Add(
                 $"Code and data, because there is no build before {newer.Label} in {store.Folder}."
                     + (
-                        unsaved is null
+                        isSaved
                             ? $" Build {newer.Label} is saved now, so you can compare the next update with it."
                             : ""
                     )
             );
         else if (isHandled)
-            _notes.Add(
-                $"All changes up to build {newer.Label} are done. Use --from to compare older builds."
-            );
+            NoteAllDone(newer.Label);
         else
         {
-            Try("Code", () => CompareCode(older, newer));
-            Try("Data", () => CompareData(older.Label, newer.Label));
+            Compare("Code", () => CompareCode(older, newer));
+            Compare("Data", () => CompareData(older.Label, newer.Label));
         }
 
         // Without an older build, every problem of a mod is worth showing.
         Try("Mods", () => CheckMods(isHandled ? null : older, newer));
-        return CreateResult(older, newer, done);
+        return CreateResult(older?.Label, newer.Label, newer);
     }
 
-    private Result CreateResult(BuildFolder? older, BuildFolder newer, DoneFile done) =>
+    /// <summary>Compares what was exported from two builds of a game whose code can't be read.</summary>
+    private Result CompareExports(CheckOptions options)
+    {
+        var builds = _project.ExportedBuilds();
+        string newer = options.To ?? _installed?.Manifest.BuildId ?? builds[^1];
+        string? older = options.From ?? Start(builds, newer);
+        _notes.Add(
+            (
+                _installed is null
+                    ? "No build of the game is installed or saved here"
+                    : $"{_installed.Manifest.Name} is not a Unity game that Diffodil can read"
+            ) + ", so only the exported data was compared."
+        );
+        if (_project.Mods is not null)
+            _notChecked.Add("Mods, because there is no code of the game to check them against.");
+        if (older is null)
+            _notChecked.Add(
+                $"Data, because there is no export before build {newer}. Export the data of each build and keep it until the next update is done."
+            );
+        else if (older == newer)
+            NoteAllDone(newer);
+        else
+            Compare("Data", () => CompareData(older, newer));
+        return CreateResult(older, newer, null);
+    }
+
+    private void NoteAllDone(string build) =>
+        _notes.Add(
+            $"All changes up to build {build} are done. Use --from to compare older builds."
+        );
+
+    private Result CreateResult(string? older, string newer, BuildFolder? code) =>
         new(
-            _installed?.Manifest.Name ?? BuildInfo.Read(newer.Path)?.Name,
-            older?.Label,
-            newer.Label,
-            done.Mark(_changes),
+            _installed?.Manifest.Name ?? (code is null ? null : BuildInfo.Read(code.Path)?.Name),
+            older,
+            newer,
+            // Somebody can have marked changes as done while this comparison ran.
+            DoneFile.Load(_project.Folder).Mark(_changes),
             _mods
         )
         {
@@ -109,7 +157,8 @@ internal sealed class Checker
             DeadLinks = _deadLinks,
             Notes = _notes,
             Empty = _empty,
-            Sources = new Sources(newer.Source, _project.ExportOf(newer.Label)),
+            IsComplete = _isComplete,
+            Sources = new Sources(code?.Source, _project.ExportOf(newer)),
         };
 
     private void CompareCode(BuildFolder older, BuildFolder newer)
@@ -120,21 +169,42 @@ internal sealed class Checker
         _notes.AddRange(code.Notes);
     }
 
+    /// <summary>Like <see cref="Try"/>, for a part that has to run before the old build is no longer needed.</summary>
+    private void Compare(string part, Action run) => _isComplete &= Try(part, run);
+
     /// <summary>One part that can't run leaves the others useful, but never without a word.</summary>
-    private void Try(string part, Action run)
+    private bool Try(string part, Action run)
     {
         try
         {
             run();
+            return true;
         }
-        catch (UserErrorException error)
+        catch (OutOfMemoryException)
+        {
+            _notChecked.Add(
+                $"{part}: this takes more than the {GC.GetGCMemoryInfo().TotalAvailableMemoryBytes >> 20:N0} MB of memory that Diffodil may use."
+                    + (
+                        part == "Data"
+                            ? " Name large tables that you don't need under data.ignore in diffodil.toml."
+                            : ""
+                    )
+            );
+        }
+        catch (Exception error)
+            when (error is UserErrorException or UnauthorizedAccessException or IOException)
         {
             _notChecked.Add($"{part}: {error.Message}");
         }
+
+        return false;
     }
 
-    /// <summary>Saves the installed build. Returns where it is when it can only be read from the game's own folder.</summary>
-    private string? KeepInstalled()
+    /// <summary>
+    /// Saves the installed build. Returns it and whether it is saved, with its path when it can only be read from the game's own
+    /// folder.
+    /// </summary>
+    private (string? Build, bool IsSaved) KeepInstalled()
     {
         if (_installed is null)
         {
@@ -143,7 +213,7 @@ internal sealed class Checker
                     ? $"{ProjectFile.FileName} has no game number under [game] app, so only saved builds can be compared."
                     : $"Steam game {_project.Game.App} is not installed here, so only saved builds can be compared."
             );
-            return null;
+            return (null, false);
         }
 
         try
@@ -151,10 +221,12 @@ internal sealed class Checker
             var kept = Keep(_project, _installed);
             if (kept.Added)
                 _notes.Add($"Saved build {kept.BuildId} in {kept.Folder}.");
+            return (kept.BuildId, true);
         }
         catch (UserErrorException error)
         {
             _notChecked.Add($"The installed build: {error.Message}");
+            return (null, false);
         }
         catch (Exception error) when (error is UnauthorizedAccessException or IOException)
         {
@@ -162,11 +234,12 @@ internal sealed class Checker
             _notes.Add(
                 $"Build {build} could not be saved, so it was read from the game's folder. Steam deletes it with the next update. Run `diffodil keep` before then, outside of a sandbox. ({error.Message})"
             );
-            return $"{build}={_installed.Folder}";
+            return ($"{build}={_installed.Folder}", false);
         }
-
-        return null;
     }
+
+    private string CodeFolder(InstalledGame game) =>
+        Path.Combine(game.Folder, _project.Game.Folder ?? "");
 
     public static KeepResult Keep(ProjectFile project, InstalledGame game) =>
         BuildKeeper.Keep(
@@ -192,14 +265,28 @@ internal sealed class Checker
     /// The build to compare with. As long as changes are open, that stays the same one, or an update that arrives meanwhile would
     /// hide them.
     /// </summary>
-    private string? Start(BuildStore store, DoneFile done, string to)
+    private string? Start(IReadOnlyList<string> builds, string to)
     {
-        string? start = done.Build;
-        if (start is null && Result.TryLoad(_project.Folder) is { NeedsWork: true } last)
-            start = last.Old;
-        return start is not null && store.Builds.Contains(start, StringComparer.Ordinal)
-            ? start
-            : store.Before(to);
+        string? before = builds.LastOrDefault(build =>
+            !BuildStore.IsBuild(to) || BuildStore.ByNumber.Compare(build, to) < 0
+        );
+        if (DoneFile.Load(_project.Folder).Build is { } start)
+        {
+            if (start == to || builds.Contains(start, StringComparer.Ordinal))
+                return start;
+            _isComplete = false;
+            _notChecked.Add(
+                $"The changes since build {start}, the last one with all changes done, because that build is not on this computer. Copy it from where the last update was checked."
+            );
+            return before;
+        }
+
+        return
+            Result.TryLoad(_project.Folder) is { Old: { } old } last
+            && (last.NeedsWork || !last.IsComplete)
+            && builds.Contains(old, StringComparer.Ordinal)
+            ? old
+            : before;
     }
 
     private UserErrorException NoBuild(BuildStore store) =>
@@ -212,16 +299,27 @@ internal sealed class Checker
     {
         if (_project.ExportOf(older) is not { } before || _project.ExportOf(newer) is not { } after)
             return;
-        foreach (var (build, path) in new[] { (older, before), (newer, after) })
-            if (!File.Exists(path) && !Directory.Exists(path))
-                throw new UserErrorException(
-                    $"there is no export of build {build} at {path}. Export its data there, then run `diffodil check` again."
-                );
-        var found = DataComparer.Compare(
-            DataBuild.Read(before),
-            DataBuild.Read(after),
-            _project.Data
-        );
+        if (!Path.Exists(after))
+            throw new UserErrorException(
+                $"there is no export of build {newer} at {after}. Export its data there, then run `diffodil check` again."
+            );
+        if (!Path.Exists(before))
+        {
+            // Nobody can make up for that, so it must not hold up what comes next.
+            _notChecked.Add(
+                $"Data: there is no export of the old build {older} at {before}. Keep the export of build {newer} for the next update."
+            );
+            return;
+        }
+
+        bool IsCompared(string table) => !_project.Data.Ignores(table);
+        var old = DataBuild.Read(before, IsCompared);
+        var current = DataBuild.Read(after, IsCompared);
+        if (old.IsCopyOf(current))
+            _notes.Add(
+                $"The exported data of both builds is the same. If you have not exported it from build {newer} yet, do that and run `diffodil check` again."
+            );
+        var found = DataComparer.Compare(old, current, _project.Data);
         if (found.GeneratedIds.Count > 0)
             _notes.Add(
                 $"These columns hold random IDs that differ in every export. They are shown as * and were not compared: {string.Join(", ", found.GeneratedIds)}."

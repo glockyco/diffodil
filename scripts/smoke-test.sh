@@ -19,7 +19,7 @@ expect() { # <text> <command>...
 
 "$sample/build.sh" "$folder" 100
 cd "$folder/project"
-expect "Data: exports/{build}." "$binary" init --store ../builds
+expect "Data: exports/{build} (builds: 100)." "$binary" init --store ../builds
 expect "No problems: PriceBoard.dll, SalesLog.dll." "$binary" check
 "$sample/build.sh" "$folder" 200
 expect "15 open changes, 8 linked" "$binary" check

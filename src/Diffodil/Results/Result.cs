@@ -102,20 +102,19 @@ internal sealed record Result(
     public IReadOnlyList<string> Empty { get; init; } = [];
     public Sources Sources { get; init; } = new(null, null);
 
+    /// <summary>Whether everything that the project names was compared. If not, the old build is still needed.</summary>
+    public bool IsComplete { get; init; } = true;
+
     [JsonIgnore]
     public bool NeedsWork =>
         Changes.Any(change => change.IsOpen) || Mods.Any(mod => mod.Problems.Count > 0);
 
-    private const string Folder = ".diffodil";
     private const string FileName = "last.json";
 
     public void Save(string project)
     {
-        string folder = Path.Combine(project, Folder);
-        Directory.CreateDirectory(folder);
-        // The result holds the game's code and data, so keep Git away from it.
-        File.WriteAllText(Path.Combine(folder, ".gitignore"), "*\n");
-        File.WriteAllText(Path.Combine(folder, FileName), ToJson(this));
+        StateFolder.Create(project);
+        SafeFile.Write(StateFolder.PathOf(project, FileName), ToJson(this));
     }
 
     /// <summary>Saves the result, or says in it why that failed, so that what was found isn't lost.</summary>
@@ -152,15 +151,24 @@ internal sealed record Result(
         }
     }
 
+    /// <summary>The last result, with what was marked as done since then.</summary>
     public static Result Load(string project)
     {
-        string path = Path.Combine(project, Folder, FileName);
+        string path = StateFolder.PathOf(project, FileName);
         if (!File.Exists(path))
             throw new UserErrorException("Nothing was compared yet. Run `diffodil check` first.");
         try
         {
-            return JsonSerializer.Deserialize(File.ReadAllText(path), DiffodilJson.Files.Result)
-                ?? throw new JsonException("it is empty");
+            var result = JsonSerializer.Deserialize(
+                File.ReadAllText(path),
+                DiffodilJson.Files.Result
+            );
+            return result is { Changes: not null, Mods: not null }
+                ? result with
+                {
+                    Changes = DoneFile.Load(project).Mark(result.Changes),
+                }
+                : throw new JsonException("it has no changes or mods");
         }
         catch (JsonException error)
         {
