@@ -6,7 +6,7 @@ description: Find out what changed in an update of a Unity game and which mods, 
 # After a game update
 
 1. If `diffodil` isn't installed, read https://diffodil.glockyco.com/get-started.md and ask before
-   you install it.
+   you install it. The same page says how to update it.
 2. Read `diffodil guide`.
 3. If there is no `diffodil.toml` yet, run `diffodil init` and check the file patterns.
 4. Run `diffodil check` and follow the steps in the guide.

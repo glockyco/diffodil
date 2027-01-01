@@ -4,7 +4,7 @@
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>diffodil</ToolCommandName>
     <PackageId>Diffodil</PackageId>
-    <Version>0.4.1</Version>
+    <Version>0.5.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Authors>glockyco</Authors>
     <Description>Find out what changed in a Unity game's code and data after an update, and which of your mods, docs and wiki pages may be out of date.</Description>

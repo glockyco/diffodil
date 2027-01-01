@@ -34,10 +34,15 @@ irm https://diffodil.glockyco.com/install.ps1 | iex
 
 On other systems you need the .NET 10 SDK: `dotnet tool install --global Diffodil`
 
+To update, run the same command again, or `dotnet tool update --global Diffodil`. Your saved builds
+stay where they are. To remove Diffodil, delete `~/.local/lib/diffodil` and `~/.local/bin/diffodil`,
+or `%LOCALAPPDATA%\Programs\diffodil` on Windows.
+
 ## Usage
 
-You need a game that is installed through Steam. If you have mods, build them first. Then run this
-in your project's folder:
+You need a game that is installed through Steam. If you have mods, build them first. Docs and wiki
+pages have to be files in your project, so export them first if your wiki is only online. Then run
+this in your project's folder:
 
 ```bash
 diffodil init
@@ -89,23 +94,17 @@ updates of one game. If there is a `GameAssembly.dll` in the game's folder, it's
 You can check your mods either way. For an IL2CPP game, start the updated game once with MelonLoader
 or BepInEx first.
 
-Comparing a large game takes up to half a minute and 0.7 GB of memory.
+For games with another engine, you can compare the data that you export from them, as SQLite or JSON
+files.
+
+Comparing a large game takes up to a minute and about 1 GB of memory. Large data exports can take
+more.
+
+## Problems
+
+If something doesn't work, [open an issue](https://github.com/glockyco/diffodil/issues). Please
+leave out code and data of the game. For security problems, see [SECURITY.md](SECURITY.md).
 
 ## Development
 
-```bash
-nix develop
-dotnet tool restore
-lefthook install
-dotnet test Diffodil.slnx
-```
-
-A part of [Cpp2IL](https://github.com/SamboyCoding/Cpp2IL) is included in `vendor/Cpp2IL`, because
-there is no release yet that can read the newest Unity versions.
-
-The website is in `site/`. Run `bun install` and `bun run dev` there. To change the guide page, edit
-`src/Diffodil/guide.md`.
-
-There are no game files in the repository. The tests compare small classes written for them. Add a
-case to `ControlledEditTests` or `DataComparisonTests` before you change how Diffodil detects
-changes.
+See [CONTRIBUTING.md](CONTRIBUTING.md).

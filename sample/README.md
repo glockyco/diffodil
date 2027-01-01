@@ -4,6 +4,9 @@ An invented game about a stall for flower bulbs, in two builds, with a small pro
 it: two mods, docs, a wiki and exported data. The website shows it, and each release binary has to
 handle it.
 
+To try it, you need a clone of this repository, Bash and the .NET 10 SDK. On Windows, use Git Bash.
+Run this in the repository's folder:
+
 ```bash
 sample/build.sh /tmp/sample 100
 export DIFFODIL_STEAM=/tmp/sample/steam
@@ -16,7 +19,7 @@ cd /tmp/sample/project && diffodil check
 
 | File                  | Needs work because                                                           | Diffodil                        |
 | --------------------- | ---------------------------------------------------------------------------- | ------------------------------- |
-| `mods/SalesLog`       | `Stall.Sell` calls its parameter `amount` now, so Harmony can't fill `count` | Says that the mod doesn't fit   |
+| `mods/SalesLog`       | `Stall.Sell` calls its parameter `amount` now, so Harmony can't fill `count` | Lists a problem of the mod      |
 | `mods/PriceBoard`     | Labels of 1,000 and more have a separator now, which `int.Parse` refuses     | Links the changed method        |
 | `docs/watering.md`    | A second watering on the same day does nothing now                           | Links the changed method        |
 | `docs/visitors.md`    | 20 % haggle instead of 15 %, and Odalys is called Odette                     | Links the method and the record |

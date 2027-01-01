@@ -1,0 +1,39 @@
+name: Problem
+description: Something doesn't work or the answer is wrong
+body:
+  - type: markdown
+    attributes:
+      value: Please leave out code and data of the game, and don't attach the `.diffodil` folder.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: The command and its output
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `diffodil --version`
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      description: Its name, and if you know it, whether it is a Mono or an IL2CPP game
