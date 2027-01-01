@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using Diffodil.Builds;
 using Mono.Cecil;
@@ -17,7 +18,13 @@ internal sealed partial class ReferenceFolder : IAssemblyResolver
         {
             if (!Directory.Exists(folder))
                 throw new UserErrorException($"The reference folder was not found: {folder}");
-            RequireCurrent(folder);
+            string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+            if (Path.GetDirectoryName(full) is { } loader)
+            {
+                RequireCurrentMelonLoader(folder, full, loader);
+                RequireCurrentBepInEx(folder, full, loader);
+            }
+
             foreach (
                 string path in Directory.GetFiles(folder, "*.dll").Order(StringComparer.Ordinal)
             )
@@ -32,13 +39,9 @@ internal sealed partial class ReferenceFolder : IAssemblyResolver
     /// Fails when MelonLoader made its assemblies from another build than the installed one. It makes them when the game
     /// starts, so after an update they describe the old game until then.
     /// </summary>
-    private static void RequireCurrent(string folder)
+    private static void RequireCurrentMelonLoader(string folder, string full, string loader)
     {
-        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        if (
-            Path.GetFileName(full) != "Il2CppAssemblies"
-            || Path.GetDirectoryName(full) is not { } loader
-        )
+        if (Path.GetFileName(full) != "Il2CppAssemblies")
             return;
         string config = Path.Combine(
             loader,
@@ -63,6 +66,91 @@ internal sealed partial class ReferenceFolder : IAssemblyResolver
             throw new UserErrorException(
                 $"{folder} is from another build than the installed game. Start the game once, so that MelonLoader creates new assemblies."
             );
+    }
+
+    /// <summary>
+    /// Fails when BepInEx would make its assemblies again. Like MelonLoader, it makes them when the game starts.
+    /// assembly-hash.txt holds an MD5 hash of everything that they are made from: the game's code, Unity's libraries, a list of
+    /// other names if there is one, and the versions of its two tools. All of that lies in the game's folder, so the same
+    /// hash can be computed here. File times would say less, because copying a game or restoring a backup changes them.
+    /// </summary>
+    private static void RequireCurrentBepInEx(string folder, string full, string loader)
+    {
+        string saved = Path.Combine(full, "assembly-hash.txt");
+        string game = Path.Combine(loader, "..", BuildFolder.NativeBinary);
+        string[] tools =
+        [
+            Path.Combine(loader, "core", "Il2CppInterop.Generator.dll"),
+            Path.Combine(loader, "core", "Cpp2IL.Core.dll"),
+        ];
+        if (
+            Path.GetFileName(full) != "interop"
+            || !File.Exists(saved)
+            || !File.Exists(game)
+            || !tools.All(File.Exists)
+        )
+            return;
+        string unity = Path.Combine(loader, "unity-libs");
+        string[] libraries = Directory.Exists(unity)
+            ? [.. Directory.EnumerateFiles(unity, "*.dll")]
+            : [];
+        string versions = string.Concat(tools.Select(Version));
+        string hash = File.ReadAllText(saved).Trim();
+        // BepInEx takes the libraries in the order in which the system lists them. Windows and Wine sort them by name, but a
+        // Linux system that reads the same folder doesn't.
+        string[][] orders = [libraries, [.. libraries.Order(StringComparer.OrdinalIgnoreCase)]];
+        if (
+            !orders.Any(order =>
+                hash.Equals(
+                    BepInExHash(
+                        game,
+                        order,
+                        Path.Combine(loader, "DeobfuscationMap.csv.gz"),
+                        versions
+                    ),
+                    StringComparison.OrdinalIgnoreCase
+                )
+            )
+        )
+            throw new UserErrorException(
+                $"{folder} was not made from the installed files of the game and BepInEx. Start the game once, so that BepInEx creates new assemblies."
+            );
+    }
+
+    private static string Version(string path)
+    {
+        using var module = AssemblyFile.Open(path, new ReaderParameters(), AssemblyPart.Header);
+        return module.Assembly.Name.Version.ToString();
+    }
+
+    private static string BepInExHash(
+        string game,
+        IEnumerable<string> libraries,
+        string names,
+        string versions
+    )
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
+        AppendFile(hash, game);
+        foreach (string library in libraries)
+        {
+            hash.AppendData(Encoding.UTF8.GetBytes(Path.GetFileName(library)));
+            AppendFile(hash, library);
+        }
+
+        if (File.Exists(names))
+            AppendFile(hash, names);
+        hash.AppendData(Encoding.UTF8.GetBytes(versions));
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private static void AppendFile(IncrementalHash hash, string path)
+    {
+        using FileStream stream = File.OpenRead(path);
+        byte[] buffer = new byte[81920];
+        int read;
+        while ((read = stream.Read(buffer)) > 0)
+            hash.AppendData(buffer, 0, read);
     }
 
     public bool Has(string assembly) => _paths.ContainsKey(assembly);

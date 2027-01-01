@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using Diffodil.Mods;
 using Diffodil.Projects;
 using Diffodil.Results;
@@ -301,6 +302,52 @@ public sealed class ModCheckTests : IDisposable
         new ReferenceFolder([_folder.At(Assemblies)]).Dispose();
         _folder.Write("game/GameAssembly.dll", "build 2");
         Assert.Throws<UserErrorException>(() => new ReferenceFolder([_folder.At(Assemblies)]));
+    }
+
+    /// <summary>Writes the files of a game with BepInEx and returns what its assembly-hash.txt has to hold.</summary>
+    private string WriteBepInEx(string game)
+    {
+        _folder.Compile("game/BepInEx/interop", "Assembly-CSharp", Game);
+        _folder.Write("game/GameAssembly.dll", game);
+        _folder.Write("game/BepInEx/unity-libs/b.dll", "second");
+        _folder.Write("game/BepInEx/unity-libs/A.dll", "first");
+        _folder.Write("game/BepInEx/DeobfuscationMap.csv.gz", "names");
+        foreach (
+            var (tool, version) in new[]
+            {
+                ("Il2CppInterop.Generator", "1.5.0.0"),
+                ("Cpp2IL.Core", "2022.1.0.0"),
+            }
+        )
+            _folder.Compile(
+                "game/BepInEx/core",
+                tool,
+                $"[assembly: System.Reflection.AssemblyVersion(\"{version}\")]"
+            );
+        string hashed = $"{game}A.dllfirstb.dllsecondnames1.5.0.02022.1.0.0";
+#pragma warning disable CA5351 // BepInEx uses MD5.
+        return Convert.ToHexStringLower(MD5.HashData(Encoding.UTF8.GetBytes(hashed)));
+#pragma warning restore CA5351
+    }
+
+    [Fact]
+    public void RefusesAssembliesThatBepInExMadeFromAnOlderBuild()
+    {
+        string folder = _folder.At("game", "BepInEx", "interop");
+        string saved = _folder.Write(
+            "game/BepInEx/interop/assembly-hash.txt",
+            WriteBepInEx("build 1")
+        );
+        // A copied game has new file times, which say nothing about its builds.
+        File.SetLastWriteTimeUtc(saved, DateTime.UtcNow.AddDays(-1));
+        new ReferenceFolder([folder]).Dispose();
+        WriteBepInEx("build 2");
+        File.SetLastWriteTimeUtc(saved, DateTime.UtcNow.AddDays(1));
+        Assert.Contains(
+            "BepInEx creates new assemblies",
+            Assert.Throws<UserErrorException>(() => new ReferenceFolder([folder])).Message,
+            StringComparison.Ordinal
+        );
     }
 
     private Result CheckProject(string toml) =>
