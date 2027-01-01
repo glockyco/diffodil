@@ -130,6 +130,20 @@ To link a text to the game's code, write the name in one of these ways:
 | `server-scripts/Player.cs:Attack`              | Always. Use this to cite your source. You get a warning if there is no such member, type or text      |
 | `Source: server-scripts/Player.cs:Attack,Heal` | Always, for each of the members. You can add more in the comment lines below, such as `Pet.cs:Attack` |
 
+### Games without Steam
+
+Your game doesn't have to be installed by Steam. Copy the game's whole folder once for each version,
+and give each copy a number that gets higher with each version, such as `../builds/101`. Then write
+`diffodil.toml` yourself:
+
+```toml
+[game]
+store = "../builds"
+```
+
+`diffodil check` compares the newest copy with the one where all changes are done, or else with the
+one before. Nothing is saved automatically.
+
 ## Exported data
 
 Compare the data as you get it from the game, before you process it. Otherwise you can't tell a

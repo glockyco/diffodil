@@ -314,7 +314,9 @@ internal static class Commands
                 var project = Open(parsed);
                 var game = Steam.Find(project.Game.App)
                     ?? throw new UserErrorException(
-                        $"Steam game {project.Game.App} is not installed here."
+                        project.Game.App == 0
+                            ? $"{ProjectFile.FileName} has no game number under [game] app, so there is no installed build to save."
+                            : $"Steam game {project.Game.App} is not installed here."
                     );
                 var kept = Checker.Keep(project, game);
                 var deleted = parsed.GetValue(newest) is { } count

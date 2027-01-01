@@ -35,10 +35,14 @@ internal static partial class Initializer
     private static readonly string[] Code =
     [
         ".cs",
+        ".csx",
         ".py",
         ".lua",
         ".ts",
+        ".tsx",
         ".js",
+        ".jsx",
+        ".mjs",
         ".svelte",
         ".vue",
         ".sql",
@@ -183,12 +187,17 @@ internal static partial class Initializer
                 : throw new UserErrorException(
                     $"{WhyNot(other)} If you export data from {other.Manifest.Name}, you can still compare that. Run `diffodil init --game {other.Manifest.AppId} --export <path>` with {{build}} in place of the build number, such as \"exports/{{build}}/game.sqlite\"."
                 );
+        string start = wanted is not null ? $"Steam has no installed game {wanted} here. " : "";
         throw new UserErrorException(
-            games.Length > 0
-                ? $"Which game is it? Run `diffodil init --game <number>` with one of these:\n{string.Join('\n', games.Select(item => $"  {item.Manifest.AppId}  {item.Manifest.Name}"))}"
-            : all.Count > 0
-                ? $"Steam has no Unity game here that Diffodil can read, only {Listed(all.Select(item => item.Manifest.Name))}. If you export data from one of them, add --game and --export."
-            : $"No game from Steam was found here. If Steam is installed elsewhere, set {Steam.FolderVariable} to its folder."
+            start
+                + (
+                    games.Length > 0
+                        ? $"Which game is it? Run `diffodil init --game <number>` with one of these:\n{string.Join('\n', games.Select(item => $"  {item.Manifest.AppId}  {item.Manifest.Name}"))}"
+                    : all.Count > 0
+                        ? $"Steam has no Unity game here that Diffodil can read, only {Listed(all.Select(item => item.Manifest.Name))}. If you export data from one of them, add --game and --export."
+                    : $"No game from Steam was found here. If Steam is installed elsewhere, set {Steam.FolderVariable} to its folder."
+                )
+                + " If you have copies of a game that Steam didn't install here, see \"Games without Steam\" in `diffodil guide`."
         );
     }
 

@@ -178,7 +178,29 @@ public sealed class CommandTests : IDisposable
         string answer = Expect(2, "init");
         Assert.Contains("42  Marsh", answer, StringComparison.Ordinal);
         Assert.Contains("43  Dune", answer, StringComparison.Ordinal);
+        Assert.Contains(
+            "no installed game Swamp here",
+            Expect(2, "init", "--game", "Swamp"),
+            StringComparison.Ordinal
+        );
         Expect(0, "init", "--game", "marsh", "--store", "../builds");
+    }
+
+    [Fact]
+    public void ComparesCopiesOfAGameWithoutSteam()
+    {
+        _folder.Compile("copies/101/Dune_Data/Managed", "Assembly-CSharp", Game);
+        _folder.Compile(
+            "copies/102/Dune_Data/Managed",
+            "Assembly-CSharp",
+            Game + " public class Added { }"
+        );
+        _folder.Write("project/diffodil.toml", "[game]\nstore = \"../copies\"\n");
+        string answer = Expect(0, "check");
+        Assert.Contains("101", answer, StringComparison.Ordinal);
+        Assert.Contains("102", answer, StringComparison.Ordinal);
+        Assert.Contains("Added", answer, StringComparison.Ordinal);
+        Assert.Contains("no game number", Expect(2, "keep"), StringComparison.Ordinal);
     }
 
     [Fact]
