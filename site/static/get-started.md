@@ -64,8 +64,13 @@ If the game isn't made with Unity, only data that is exported from it can be com
 Check the file patterns in `diffodil.toml` and correct them if files are missing or don't belong
 there. You can look up all settings with `diffodil guide`.
 
-`diffodil init` also prints a line for `AGENTS.md`. Add it there, or to the file where this
-repository keeps its instructions for agents.
+If you see "there is more code in" and a list of DLLs, find out which of them the developers of the
+game wrote. Add those as `assemblies` under `[game]` and run `diffodil keep`. Leave out libraries
+from others, such as Rewired or DOTween.
+
+`diffodil init` also prints a line for the file where this repository keeps its instructions for
+agents. Claude Code only reads `CLAUDE.md`, and most others read `AGENTS.md`. If the repository has
+neither, create the one that you read yourself.
 
 ## 3. Run a first check
 

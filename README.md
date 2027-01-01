@@ -49,8 +49,8 @@ diffodil init
 ```
 
 Do this before the next update. Steam replaces the old files, and without a copy there is nothing to
-compare with. Add the line it prints to your `AGENTS.md`, so that your agent uses Diffodil after an
-update.
+compare with. Add the line it prints to your `AGENTS.md`, or to `CLAUDE.md` for Claude Code, so that
+your agent uses Diffodil after an update.
 
 After the update, tell your agent:
 

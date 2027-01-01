@@ -102,7 +102,7 @@ internal static partial class Initializer
         SafeFile.Write(path, Write(game, project.Game, modPatterns, texts, export));
         next.Add("diffodil check");
         next.Add(
-            $"Add this line to AGENTS.md, so that your agent uses Diffodil after the next update:\n  - After an update of {game.Manifest.Name}{(hasCode ? ", or to check built mods" : "")}, run `diffodil check`. Read `diffodil guide` for the rest."
+            $"Add this line to AGENTS.md, or to CLAUDE.md for Claude Code, so that your agent uses Diffodil after the next update:\n  - After an update of {game.Manifest.Name}{(hasCode ? ", or to check built mods" : "")}, run `diffodil check`. Read `diffodil guide` for the rest."
         );
         return Summary(path, found, next);
     }
