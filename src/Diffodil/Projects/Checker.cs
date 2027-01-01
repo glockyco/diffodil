@@ -279,7 +279,7 @@ internal sealed class Checker
         string[] made =
         [
             .. MadeByLoaders
-                .Select(folder => Path.Combine(_installed.Folder, folder))
+                .Select(folder => Path.GetFullPath(folder, _installed.Folder))
                 .Where(Directory.Exists),
         ];
         if (made.Length == 0)

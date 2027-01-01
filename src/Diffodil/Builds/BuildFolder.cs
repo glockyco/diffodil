@@ -32,6 +32,10 @@ internal sealed record BuildFolder(
     private static BuildFolder Open(string path, string full, GameRules game)
     {
         string? unityVersion = game.UnityVersion;
+        if (File.Exists(full) && System.IO.Path.GetFileName(full) == NativeBinary)
+            throw new UserErrorException(
+                $"{path} is not enough to read an IL2CPP build. Name the folder of the game instead."
+            );
         if (File.Exists(full))
             return new BuildFolder(
                 System.IO.Path.GetFileName(full),

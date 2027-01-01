@@ -12,6 +12,10 @@ internal static partial class Steam
     /// <summary>Names a Steam folder to use instead of the usual ones.</summary>
     public const string FolderVariable = "DIFFODIL_STEAM";
 
+    /// <summary>
+    /// Each installed game once. The same library often has several names, such as a link to it on Linux or another spelling in
+    /// the Windows registry.
+    /// </summary>
     public static IReadOnlyList<InstalledGame> Games() =>
         [
             .. Roots()
@@ -19,7 +23,7 @@ internal static partial class Steam
                 .SelectMany(Libraries)
                 .Distinct(StringComparer.Ordinal)
                 .SelectMany(ReadLibrary)
-                .DistinctBy(game => game.Folder, StringComparer.Ordinal)
+                .DistinctBy(game => game.Manifest.AppId, StringComparer.Ordinal)
                 .OrderBy(game => game.Manifest.Name, StringComparer.OrdinalIgnoreCase),
         ];
 

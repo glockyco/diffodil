@@ -181,6 +181,19 @@ public sealed class CommandTests : IDisposable
     }
 
     [Fact]
+    public void FindsAGameOnceWhenItsLibraryHasTwoNames()
+    {
+        string link = _folder.At("link");
+        Directory.CreateSymbolicLink(link, _folder.At("steam"));
+        _folder.Write(
+            "steam/steamapps/libraryfolders.vdf",
+            $"\"libraryfolders\"\n{{\n\t\"path\"\t\t\"{link.Replace("\\", "\\\\", StringComparison.Ordinal)}\"\n}}\n"
+        );
+        Assert.Single(Steam.Games());
+        Init();
+    }
+
+    [Fact]
     public void FollowsAnUpdateFromCheckToDone()
     {
         Init();
@@ -459,6 +472,11 @@ public sealed class CommandTests : IDisposable
         Assert.Contains(
             "assemblies from the mod loader are missing",
             Expect(0, "check"),
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "Name the folder of the game instead",
+            Expect(2, "check", "--from", _folder.At(Client, "GameAssembly.dll")),
             StringComparison.Ordinal
         );
         // The client lacks what the server has, and the mod runs in the client.
