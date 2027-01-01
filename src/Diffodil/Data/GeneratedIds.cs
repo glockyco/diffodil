@@ -80,6 +80,8 @@ internal static partial class GeneratedIds
 
     private static void Replace(DataBuild build, HashSet<string> ids)
     {
+        if (ids.Count == 0)
+            return;
         string Hidden(string text) =>
             text.Length < 32
                 ? text

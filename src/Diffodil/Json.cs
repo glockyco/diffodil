@@ -10,6 +10,7 @@ namespace Diffodil;
 [JsonSerializable(typeof(BuildInfo))]
 [JsonSerializable(typeof(Result))]
 [JsonSerializable(typeof(DoneFile))]
+[JsonSerializable(typeof(JsonElement))]
 internal sealed partial class DiffodilJson : JsonSerializerContext
 {
     public static DiffodilJson Files { get; } =

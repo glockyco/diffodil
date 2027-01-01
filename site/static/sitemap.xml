@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://diffodil.glockyco.com/</loc></url>
-  <url><loc>https://diffodil.glockyco.com/sample</loc></url>
-  <url><loc>https://diffodil.glockyco.com/session</loc></url>
-  <url><loc>https://diffodil.glockyco.com/guide</loc></url>
+  <url>
+    <loc>https://diffodil.glockyco.com/</loc>
+  </url>
+  <url>
+    <loc>https://diffodil.glockyco.com/sample</loc>
+  </url>
+  <url>
+    <loc>https://diffodil.glockyco.com/session</loc>
+  </url>
+  <url>
+    <loc>https://diffodil.glockyco.com/guide</loc>
+  </url>
 </urlset>

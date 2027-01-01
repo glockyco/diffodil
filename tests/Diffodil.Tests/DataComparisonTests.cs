@@ -485,8 +485,9 @@ public sealed class DataComparisonTests : IDisposable
         _folder.Write("broken.json", "[{ \"id\": 1 ");
         _folder.Database("tables.db", "CREATE TABLE items(id TEXT);");
         Directory.CreateDirectory(_folder.At("nothing"));
-        // The last one is the same export.
-        File.Copy(_folder.At("1.db"), _folder.At("copy.db"));
+        _folder.Write("half.json", """[{ "id": "a", "name": "\ud83d" }]""");
+        _folder.Write("twice/gear.json", """{ "weapons": [{ "id": "a" }] }""");
+        _folder.Write("twice/gear.weapons.json", """[{ "id": "b" }]""");
         foreach (
             string path in new[]
             {
@@ -495,9 +496,57 @@ public sealed class DataComparisonTests : IDisposable
                 "broken.json",
                 "tables.db",
                 "nothing",
-                "copy.db",
+                "half.json",
+                "twice",
             }
         )
             Assert.Throws<UserErrorException>(() => Compare("1.db", path));
+    }
+
+    [Fact]
+    public void SeesTheSmallestChangeOfALargeWholeNumber()
+    {
+        _folder.Write("1.json", """[{ "id": "a", "price": 2000000, "asset": 9007199254740992 }]""");
+        _folder.Write("2.json", """[{ "id": "a", "price": 2000001, "asset": 9007199254740993 }]""");
+        // A table is named after its file, so both builds need the same name.
+        foreach (string build in new[] { "1", "2" })
+        {
+            Directory.CreateDirectory(_folder.At("whole", build));
+            File.Move(_folder.At($"{build}.json"), _folder.At("whole", build, "shop.json"));
+        }
+
+        Compare("whole/1", "whole/2");
+        Assert.Equal(
+            "changed: price: 2000000, now 2000001\nasset: 9007199254740992, now 9007199254740993",
+            Shown("shop/a")
+        );
+    }
+
+    /// <summary>An ignored table can be larger than all others together.</summary>
+    [Fact]
+    public void DoesNotKeepTheRowsOfAnIgnoredTable()
+    {
+        _folder.Write("json/big.json", "\ufeff \n[{ \"id\": 1, \"place\": { \"x\": 2 } }]");
+        _folder.Write("json/shop.json", """{ "open": true, "items": [{ "id": "a" }] }""");
+        foreach (var build in new[] { "json", "1.db" })
+        {
+            var tables = DataBuild.Read(_folder.At(build), _ => false).Tables.Values;
+            Assert.All(tables, table => Assert.Empty(table.Rows));
+            Assert.All(tables, table => Assert.True(table.HasRows));
+        }
+
+        // A rule can still name its columns.
+        Assert.Equal(
+            ["id", "place.x"],
+            DataBuild.Read(_folder.At("json"), _ => false).Tables["big"].Columns
+        );
+        Assert.Equal(
+            ["shop", "shop.items"],
+            DataBuild
+                .Read(_folder.At("json"), name => name != "big")
+                .Tables.Values.Where(table => table.Rows.Count > 0)
+                .Select(table => table.Name)
+                .Order(StringComparer.Ordinal)
+        );
     }
 }

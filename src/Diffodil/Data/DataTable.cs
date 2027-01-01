@@ -3,7 +3,12 @@ namespace Diffodil.Data;
 /// <summary>One table of a build. A row can be shorter than the list of columns, and then the rest is null.</summary>
 /// <param name="name">The table's name, or the JSON file's.</param>
 /// <param name="declaredKey">The columns that the source calls the key. Empty when it names none.</param>
-internal sealed class DataTable(string name, IReadOnlyList<string> declaredKey)
+/// <param name="keepsRows">False for a table that nobody asked for. Only its columns are known then, which saves the memory of its rows.</param>
+internal sealed class DataTable(
+    string name,
+    IReadOnlyList<string> declaredKey,
+    bool keepsRows = true
+)
 {
     private readonly List<string> _columns = [];
     private readonly Dictionary<string, int> _places = new(StringComparer.Ordinal);
@@ -12,6 +17,16 @@ internal sealed class DataTable(string name, IReadOnlyList<string> declaredKey)
     public IReadOnlyList<string> DeclaredKey { get; } = declaredKey;
     public IReadOnlyList<string> Columns => _columns;
     public List<object?[]> Rows { get; } = [];
+
+    /// <summary>Whether the source has a row, also when it was not kept.</summary>
+    public bool HasRows { get; private set; }
+
+    public void Add(object?[] row)
+    {
+        HasRows = true;
+        if (keepsRows)
+            Rows.Add(row);
+    }
 
     /// <summary>The place of a column, which is added when the table doesn't have it yet.</summary>
     public int Place(string column)
@@ -53,7 +68,7 @@ internal sealed class RowBuilder(DataTable table)
 
     public void Finish()
     {
-        table.Rows.Add([.. _cells]);
+        table.Add([.. _cells]);
         _cells.Clear();
     }
 }

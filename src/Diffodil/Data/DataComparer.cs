@@ -24,10 +24,6 @@ internal sealed class DataComparer
 
     public static DataChanges Compare(DataBuild older, DataBuild newer, DataRules rules)
     {
-        if (older.IsCopyOf(newer))
-            throw new UserErrorException(
-                "The files of both builds are the same. Export the data from the new build first."
-            );
         rules.Check(older, newer);
         return new DataComparer(older, newer, rules).Run();
     }

@@ -8,7 +8,11 @@ namespace Diffodil.Data;
 /// </summary>
 internal static class JsonTables
 {
-    public static IEnumerable<DataTable> Read(string root, IReadOnlyList<string> files) =>
+    public static IEnumerable<DataTable> Read(
+        string root,
+        IReadOnlyList<string> files,
+        Predicate<string> isWanted
+    ) =>
         files.SelectMany(file =>
         {
             string name = Path.ChangeExtension(Path.GetRelativePath(root, file), null)
@@ -16,33 +20,51 @@ internal static class JsonTables
             try
             {
                 using var stream = File.OpenRead(file);
-                using var document = JsonDocument.Parse(stream);
-                return ReadFile(name, document.RootElement);
+                return ReadFile(name, stream, isWanted);
             }
-            catch (JsonException error)
+            // The second one means a text with half of a character, such as "\\ud83d" alone.
+            catch (Exception error) when (error is JsonException or InvalidOperationException)
             {
                 throw new UserErrorException($"{file} can't be read: {error.Message}");
             }
         });
 
-    private static List<DataTable> ReadFile(string name, JsonElement root)
+    private static List<DataTable> ReadFile(
+        string name,
+        FileStream stream,
+        Predicate<string> isWanted
+    )
     {
-        if (root.ValueKind == JsonValueKind.Array)
-            return [ReadList(name, root)];
-        if (root.ValueKind != JsonValueKind.Object)
+        // A list is read entry by entry, because a whole export in memory takes many times its size.
+        if (IsList(stream))
+            return
+            [
+                ReadList(
+                    name,
+                    JsonSerializer
+                        .DeserializeAsyncEnumerable(stream, DiffodilJson.Files.JsonElement)
+                        .ToBlockingEnumerable(),
+                    isWanted
+                ),
+            ];
+
+        using var document = JsonDocument.Parse(stream);
+        if (document.RootElement.ValueKind != JsonValueKind.Object)
             throw new UserErrorException($"Expected a list or an object in {name}.json.");
 
         List<DataTable> tables = [];
-        DataTable values = new(name, ["name"]);
+        DataTable values = new(name, ["name"], isWanted(name));
         RowBuilder row = new(values);
-        foreach (var property in root.EnumerateObject())
+        foreach (var property in document.RootElement.EnumerateObject())
         {
             if (
                 property.Value.ValueKind == JsonValueKind.Array
                 && property.Value.EnumerateArray().Any(IsObject)
             )
             {
-                tables.Add(ReadList($"{name}.{property.Name}", property.Value));
+                tables.Add(
+                    ReadList($"{name}.{property.Name}", property.Value.EnumerateArray(), isWanted)
+                );
                 continue;
             }
 
@@ -51,16 +73,31 @@ internal static class JsonTables
             row.Finish();
         }
 
-        if (values.Rows.Count > 0 || tables.Count == 0)
+        if (values.HasRows || tables.Count == 0)
             tables.Add(values);
         return tables;
     }
 
-    private static DataTable ReadList(string name, JsonElement list)
+    /// <summary>Whether the first character is a bracket. Leaves the stream at its start.</summary>
+    private static bool IsList(FileStream stream)
     {
-        DataTable table = new(name, ["id"]);
+        int first;
+        do first = stream.ReadByte();
+        // White space, and the three bytes that can mark a file as UTF-8.
+        while (first is ' ' or '\t' or '\r' or '\n' or 0xEF or 0xBB or 0xBF);
+        stream.Position = 0;
+        return first == '[';
+    }
+
+    private static DataTable ReadList(
+        string name,
+        IEnumerable<JsonElement> entries,
+        Predicate<string> isWanted
+    )
+    {
+        DataTable table = new(name, ["id"], isWanted(name));
         RowBuilder row = new(table);
-        foreach (var entry in list.EnumerateArray())
+        foreach (var entry in entries)
         {
             if (IsObject(entry))
                 foreach (var property in entry.EnumerateObject())
@@ -108,7 +145,10 @@ internal static class JsonTables
             JsonValueKind.Null or JsonValueKind.Undefined => null,
             JsonValueKind.True => true,
             JsonValueKind.False => false,
-            JsonValueKind.Number => value.TryGetInt64(out long whole) ? whole : value.GetDouble(),
+            // Without the cast, C# makes every whole number a double, and large ones would count as the same.
+            JsonValueKind.Number => value.TryGetInt64(out long whole)
+                ? (object)whole
+                : value.GetDouble(),
             JsonValueKind.Array => new ListValue([.. value.EnumerateArray().Select(Entry)]),
             _ => value.GetString(),
         };
