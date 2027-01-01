@@ -31,6 +31,18 @@ internal static class HarmonyStub
             {
                 public static FieldInfo Field(Type type, string name) => null;
                 public static MethodInfo Method(Type type, string name, Type[] parameters = null, Type[] generics = null) => null;
+                public static MethodInfo Method(string typeColonName, Type[] parameters = null, Type[] generics = null) => null;
+                public static FieldInfo Field(string typeColonName) => null;
+                public static MethodInfo PropertyGetter(string typeColonName) => null;
+                public delegate ref F FieldRef<in T, F>(T instance = default);
+                public static FieldRef<T, F> FieldRefAccess<T, F>(string fieldName) => null;
+                public static ref F FieldRefAccess<T, F>(T instance, string fieldName) => throw null;
+                public static FieldRef<object, F> FieldRefAccess<F>(string typeColonName) => null;
+            }
+            public class CodeInstruction
+            {
+                public static CodeInstruction Call(string typeColonMethodname, Type[] parameters = null, Type[] generics = null) => null;
+                public static CodeInstruction LoadField(Type type, string name, bool useAddress = false) => null;
             }
             public class Traverse
             {

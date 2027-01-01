@@ -350,6 +350,54 @@ public sealed class ModCheckTests : IDisposable
         );
     }
 
+    [Fact]
+    public void ChecksMembersWhoseTypeIsInTheTextOrATypeArgument()
+    {
+        _folder.Write("loader/native.dll", "not .NET");
+        var result = Check(
+            """
+            class Own { void Run() { AccessTools.Method("Own:Gone"); } }
+            class Look
+            {
+                void Good(Npc npc)
+                {
+                    AccessTools.Method("Npc:Start"); AccessTools.Field("Camp+Tent:size"); AccessTools.PropertyGetter("Npc:Title");
+                    AccessTools.Field("Shop:Open"); AccessTools.FieldRefAccess<Npc, int>("secret"); AccessTools.FieldRefAccess<int>("Npc:secret");
+                    CodeInstruction.Call("Npc, Assembly-CSharp:Greet");
+                }
+                void Text() { AccessTools.Method("Npc:Gone"); }
+                void Argument() { AccessTools.FieldRefAccess<Npc, int>("lost"); }
+                void Instance(Npc npc) { AccessTools.FieldRefAccess<Npc, int>(npc, "away"); }
+                void Code() { CodeInstruction.Call("Npc:Left"); CodeInstruction.LoadField(typeof(Npc), "right"); }
+                void Other() { AccessTools.Method("OtherMod.Api:Call"); }
+                void Open<T>() { AccessTools.FieldRefAccess<T, int>("any"); }
+            }
+            """,
+            Game
+                + """
+                public class Camp { public class Tent { private int size; } }
+                namespace Town { public class Shop { public bool Open; } }
+                """
+        );
+        Assert.Equal(
+            [
+                "Look.Argument: AccessTools.FieldRefAccess looks up Npc.lost, which is missing",
+                "Look.Code: CodeInstruction.Call looks up Npc.Left, which is missing",
+                "Look.Code: CodeInstruction.LoadField looks up Npc.right, which is missing",
+                "Look.Instance: AccessTools.FieldRefAccess looks up Npc.away, which is missing",
+                "Look.Text: AccessTools.Method looks up Npc.Gone, which is missing",
+            ],
+            Texts(result)
+        );
+        Assert.Equal(
+            [
+                "Look.Open: AccessTools.FieldRefAccess looks up \"any\" of a type that only runs show",
+                "Look.Other: AccessTools.Method looks up OtherMod.Api.Call, but the reference folders have no type OtherMod.Api",
+            ],
+            result.CannotCheck
+        );
+    }
+
     private Result CheckProject(string toml) =>
         Checker.Run(
             ProjectFile.Read(

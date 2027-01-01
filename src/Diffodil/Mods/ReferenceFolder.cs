@@ -161,6 +161,38 @@ internal sealed partial class ReferenceFolder : IAssemblyResolver
         && Path.GetDirectoryName(Path.GetFullPath(path))
             == Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
 
+    /// <summary>The type that Harmony would find by a name.</summary>
+    public TypeDefinition? FindType(string name) =>
+        FindType(_paths.Keys.Select(FindModule).OfType<ModuleDefinition>(), name);
+
+    /// <summary>
+    /// An assembly to search, or null for one that can't be read. A mod loader's folder also holds native libraries, and a damaged
+    /// assembly that no mod uses shouldn't stop the check.
+    /// </summary>
+    private ModuleDefinition? FindModule(string assembly)
+    {
+        try
+        {
+            return Resolve(new AssemblyNameReference(assembly, null)).MainModule;
+        }
+        catch (UserErrorException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Like Harmony, looks for the full name everywhere first, and then for the name without a namespace.</summary>
+    public static TypeDefinition? FindType(IEnumerable<ModuleDefinition> modules, string name)
+    {
+        string full = name.Replace('+', '/');
+        return modules
+            .Select(module => module.GetType(full))
+            .FirstOrDefault(type => type is not null)
+            ?? modules
+                .SelectMany(module => module.GetTypes())
+                .FirstOrDefault(type => type.Name == name);
+    }
+
     public AssemblyDefinition Resolve(AssemblyNameReference name) =>
         Resolve(name, new ReaderParameters());
 

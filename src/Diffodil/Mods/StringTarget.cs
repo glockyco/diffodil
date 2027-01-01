@@ -6,15 +6,20 @@ namespace Diffodil.Mods;
 /// <summary>A game member that a mod looks up by a string, through Harmony's helpers or .NET reflection.</summary>
 /// <param name="Method">The mod's method that looks it up.</param>
 /// <param name="Api">The helper it calls, such as AccessTools.Field.</param>
-/// <param name="Type">The type whose member it looks up, when the call gets it from a typeof.</param>
+/// <param name="Type">The type whose member it looks up, when the call gets it from a typeof or as a type argument.</param>
+/// <param name="TypeName">The name of the type, when the text names it too, as in "Player:Attack".</param>
 /// <param name="Member">The name, or null when code computes it.</param>
 internal sealed record StringTarget(
     MethodDefinition Method,
     string Api,
     TypeReference? Type,
+    string? TypeName,
     string? Member
 )
 {
+    private const string AccessTools = "HarmonyLib.AccessTools";
+    private const string CodeInstruction = "HarmonyLib.CodeInstruction";
+
     public static IEnumerable<StringTarget> ReadAll(ModuleDefinition module) =>
         module
             .GetTypes()
@@ -83,14 +88,37 @@ internal sealed record StringTarget(
         int name = Enumerable
             .Range(0, called.Parameters.Count)
             .First(index => called.Parameters[index].ParameterType.FullName == "System.String");
-        // The type is the object of the call, or the parameter before the name.
+        // The type is the object of the call, the parameter before the name or a type argument.
+        var type = arguments.Take(first + name).OfType<TypeReference>().FirstOrDefault()
+            ?? TypeArgument(called);
+        string? member = arguments[first + name] as string;
+        string? typeName = null;
+        if (
+            type is null
+            && name == 0
+            && called.DeclaringType.FullName is AccessTools or CodeInstruction
+            && member?.Split(':') is [var left, var right]
+            // An assembly can follow the name of the type.
+            && left.Split(',')[0].Trim() is { Length: > 0 } named
+        )
+            (typeName, member) = (named, right);
         return new StringTarget(
             method,
             $"{called.DeclaringType.Name}.{called.Name}",
-            arguments.Take(first + name).OfType<TypeReference>().FirstOrDefault(),
-            arguments[first + name] as string
+            type,
+            typeName,
+            member
         );
     }
+
+    /// <summary>The type T in calls such as AccessTools.FieldRefAccess&lt;T, F&gt;("name"). With only one type argument, that is the field's own.</summary>
+    private static TypeReference? TypeArgument(MethodReference called) =>
+        called is GenericInstanceMethod { GenericArguments: { Count: 2 } types }
+        && called.DeclaringType.FullName == AccessTools
+        && called.Name.EndsWith("FieldRefAccess", StringComparison.Ordinal)
+        && types[0] is not GenericParameter
+            ? types[0]
+            : null;
 
     private static HashSet<Instruction> Joins(MethodBody body)
     {
@@ -159,7 +187,11 @@ internal sealed record StringTarget(
     private static bool IsLookup(MethodReference method) =>
         method.Parameters.Any(parameter => parameter.ParameterType.FullName == "System.String")
         && (
-            method.DeclaringType.FullName is "HarmonyLib.AccessTools" or "HarmonyLib.Traverse"
+            method.DeclaringType.FullName is AccessTools or "HarmonyLib.Traverse"
+            || (
+                method.DeclaringType.FullName == CodeInstruction
+                && (method.Name is "Call" or "LoadField" or "StoreField")
+            )
             || (
                 method.DeclaringType.FullName == "System.Type"
                 && method.Name

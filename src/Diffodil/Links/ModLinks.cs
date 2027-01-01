@@ -115,6 +115,8 @@ internal sealed class ModLinks
             string source = ModNames.Source(named.Method);
             if (named.Type is { } type && IsGame(type))
                 Add(type, named.Member!, null, LinkKind.NamedInString, source);
+            else if (named.TypeName is { } typeName)
+                AddNamed(typeName, named.Member!, new Place(LinkKind.NamedInString, _mod, source));
             else if (named.Type is null && _catalogs[0].OnlyTypeWith(named.Member!) is { } only)
                 _links.Add(
                     new Link(
@@ -125,6 +127,18 @@ internal sealed class ModLinks
                     )
                 );
         }
+    }
+
+    /// <summary>Links a member of a type that a text names with or without its namespace.</summary>
+    private void AddNamed(string typeName, string member, Place place)
+    {
+        string plain = GameType(HarmonyTarget.TypeName(typeName));
+        foreach (
+            string type in _catalogs
+                .SelectMany(game => game.TypesNamed(plain))
+                .Distinct(StringComparer.Ordinal)
+        )
+            Add(type, member, null, place);
     }
 
     private void ReadHooks(ModuleDefinition module)

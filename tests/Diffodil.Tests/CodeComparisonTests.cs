@@ -166,6 +166,31 @@ public sealed class CodeComparisonTests : IDisposable
     }
 
     [Fact]
+    public void FindsMembersWhoseTypeIsInTheTextOrATypeArgument()
+    {
+        string harmony = _folder.Compile("loader", "0Harmony", HarmonyStub.Source);
+        _folder.Compile(
+            "mods",
+            "Mod",
+            """
+            using HarmonyLib;
+            class Use
+            {
+                object Text() => AccessTools.Method("Player:Tick");
+                object Nested() => AccessTools.Method("Player+Bag:Slots");
+                object Argument() => AccessTools.FieldRefAccess<Player, int>("secret");
+            }
+            """,
+            _folder.At("builds", "1", "Assembly-CSharp.dll"),
+            harmony
+        );
+        var result = Run("""mods = { files = ["mods/*.dll"] }""");
+        Assert.Equal(["NamedInString Mod.dll Use.Text"], Places(result, "Player.Tick"));
+        Assert.Equal(["NamedInString Mod.dll Use.Nested"], Places(result, "Player.Bag.Slots"));
+        Assert.Equal(["NamedInString Mod.dll Use.Argument"], Places(result, "Player.secret"));
+    }
+
+    [Fact]
     public void LinksAModThatReadsWhatAChangedMethodWrites()
     {
         static string Shop(int factor) =>

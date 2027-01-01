@@ -420,6 +420,13 @@ internal sealed class ModCheck
     {
         foreach (var named in StringTarget.ReadAll(_module))
         {
+            string source = ModNames.Source(named.Method);
+            if (named is { TypeName: { } typeName, Member: { } text })
+            {
+                CheckNamed(source, named.Api, typeName, text);
+                continue;
+            }
+
             bool isHarmony = !named.Api.StartsWith("Type.", StringComparison.Ordinal);
             // Lookups through .NET reflection often concern the mod itself or .NET.
             if (
@@ -427,7 +434,6 @@ internal sealed class ModCheck
                 || (isHarmony ? named.Type?.Scope == _module : !IsReferenced(named.Type))
             )
                 continue;
-            string source = ModNames.Source(named.Method);
             if (named.Type is null || named.Member is null || !IsReferenced(named.Type))
             {
                 _cannotCheck.Add(
@@ -442,21 +448,49 @@ internal sealed class ModCheck
                 continue;
             }
 
-            string shown = $"{Name(named.Type)}.{named.Member}";
-            switch (HasMember(named.Type, named.Member))
-            {
-                case false:
-                    _problems.TryAdd(
-                        $"{source}: {named.Api} looks up {shown}, which is missing",
-                        AssemblyOf(named.Type)
-                    );
-                    break;
-                case null:
-                    _cannotCheck.Add(
-                        $"{source}: {named.Api} looks up {shown}, which is private or missing, and the references hold only public names"
-                    );
-                    break;
-            }
+            CheckMember(source, named.Api, named.Type, AssemblyOf(named.Type), named.Member);
+        }
+    }
+
+    /// <summary>Checks a member of a type that a text names, as in "Player:Attack".</summary>
+    private void CheckNamed(string source, string api, string typeName, string member)
+    {
+        // Harmony searches all loaded assemblies, so this can also be a type of the mod itself or of .NET.
+        if (ReferenceFolder.FindType([_module], typeName) is not null)
+            return;
+        // The type can belong to another mod, so a missing one is not always a problem.
+        if (_references.FindType(typeName) is not { } type)
+        {
+            _cannotCheck.Add(
+                $"{source}: {api} looks up {typeName}.{member}, but the reference folders have no type {typeName}"
+            );
+            return;
+        }
+
+        string assembly = type.Module.Assembly.Name.Name;
+        if (!IsRuntime(assembly))
+            CheckMember(source, api, type, assembly, member);
+    }
+
+    private void CheckMember(
+        string source,
+        string api,
+        TypeReference type,
+        string? assembly,
+        string member
+    )
+    {
+        string shown = $"{Name(type)}.{member}";
+        switch (HasMember(type, member))
+        {
+            case false:
+                _problems.TryAdd($"{source}: {api} looks up {shown}, which is missing", assembly);
+                break;
+            case null:
+                _cannotCheck.Add(
+                    $"{source}: {api} looks up {shown}, which is private or missing, and the references hold only public names"
+                );
+                break;
         }
     }
 
