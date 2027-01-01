@@ -63,6 +63,21 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
         return new GameInstall(files, ReadUnityVersion(Path.Combine(data, "globalgamemanagers")));
     }
 
+    /// <summary>The files that a project names, for a game that is not made with Unity.</summary>
+    public static GameInstall Of(string gameDirectory, IReadOnlyList<string> files)
+    {
+        string[] paths = [.. files.Select(file => Path.GetFullPath(file, gameDirectory))];
+        if (Array.Find(paths, path => !File.Exists(path)) is { } missing)
+            throw new UserErrorException(
+                $"{missing} was not found. Correct files under [game] in diffodil.toml."
+            );
+        if (paths.Select(Path.GetFileName).Distinct(StringComparer.Ordinal).Count() < paths.Length)
+            throw new UserErrorException(
+                "Two of the files under [game] in diffodil.toml have the same name."
+            );
+        return new GameInstall(paths, null);
+    }
+
     public static bool IsUnity(string gameDirectory)
     {
         try

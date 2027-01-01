@@ -40,7 +40,7 @@ public sealed class KeepTests : IDisposable
             _folder.At("game"),
             _folder.At("app.acf"),
             _folder.At("store"),
-            assemblies
+            GameInstall.Find(_folder.At("game"), assemblies)
         );
 
     [Fact]
@@ -125,7 +125,12 @@ public sealed class KeepTests : IDisposable
             "game/Game.app/Contents/Resources/Data/globalgamemanagers",
             "\0\0\u00162019.4.41f1\0"
         );
-        BuildKeeper.Keep(_folder.At(folder), _folder.At("app.acf"), _folder.At("store"), []);
+        BuildKeeper.Keep(
+            _folder.At(folder),
+            _folder.At("app.acf"),
+            _folder.At("store"),
+            GameInstall.Find(_folder.At(folder), [])
+        );
         Assert.Equal("2019.4.41f1", BuildInfo.Read(_folder.At("store", "100"))!.UnityVersion);
     }
 
@@ -160,7 +165,12 @@ public sealed class KeepTests : IDisposable
     {
         Directory.Move(_folder.At("game"), _folder.At("other"));
         Assert.Throws<UserErrorException>(() =>
-            BuildKeeper.Keep(_folder.At("other"), _folder.At("app.acf"), _folder.At("store"), [])
+            BuildKeeper.Keep(
+                _folder.At("other"),
+                _folder.At("app.acf"),
+                _folder.At("store"),
+                GameInstall.Find(_folder.At("other"), [])
+            )
         );
         Assert.False(Directory.Exists(_folder.At("store")));
     }
@@ -172,9 +182,48 @@ public sealed class KeepTests : IDisposable
         _folder.Write("game/client/GameAssembly.dll", "native");
         _folder.Write("game/client/Game_Data/il2cpp_data/Metadata/global-metadata.dat", "metadata");
         KeepResult KeepClient(string store) =>
-            BuildKeeper.Keep(_folder.At("game", "client"), _folder.At("app.acf"), store, []);
+            BuildKeeper.Keep(
+                _folder.At("game", "client"),
+                _folder.At("app.acf"),
+                store,
+                GameInstall.Find(_folder.At("game", "client"), [])
+            );
         Assert.Throws<UserErrorException>(() => KeepClient(_folder.At("store")));
         Assert.False(File.Exists(_folder.At("store", "100", "GameAssembly.dll")));
         Assert.True(KeepClient(_folder.At("clients")).Added);
+    }
+
+    [Fact]
+    public void DeletesOnlyOldBuildsThatItSaved()
+    {
+        foreach (string build in new[] { "100", "200", "300", "400", "500" })
+        {
+            Manifest(build, 4);
+            Keep();
+        }
+
+        // Somebody put notes beside the second one.
+        _folder.Write("store/200/notes.txt", "mine");
+        Directory.CreateDirectory(_folder.At("store", "50"));
+        BuildStore store = new(_folder.At("store"));
+        Assert.Equal(["100"], store.DeleteOld(2, ["300"]));
+        Assert.Equal(
+            ["50", "200", "300", "400", "500"],
+            new BuildStore(_folder.At("store")).Builds
+        );
+    }
+
+    [Fact]
+    public void KeepsTheNamedFilesOfAGameWithoutUnity()
+    {
+        _folder.Write("game/resources/app.asar", "code");
+        BuildKeeper.Keep(
+            _folder.At("game"),
+            _folder.At("app.acf"),
+            _folder.At("store"),
+            GameInstall.Of(_folder.At("game"), ["resources/app.asar"])
+        );
+        Assert.Equal(["app.asar"], BuildInfo.Read(_folder.At("store", "100"))!.Files.Keys);
+        Assert.Throws<UserErrorException>(() => GameInstall.Of(_folder.At("game"), ["gone"]));
     }
 }

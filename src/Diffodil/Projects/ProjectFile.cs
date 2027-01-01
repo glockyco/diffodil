@@ -143,7 +143,7 @@ internal sealed class ProjectFile
             (
                 "game",
                 Game.Unknown.Keys,
-                "app, folder, store, assemblies, references, unity_version"
+                "app, folder, store, assemblies, files, references, unity_version"
             ),
             ("mods", Mods?.Unknown.Keys.AsEnumerable() ?? [], "files, exclude"),
             ("text", Text?.Unknown.Keys.AsEnumerable() ?? [], "files, exclude"),
@@ -186,6 +186,9 @@ internal sealed class GameRules
 
     /// <summary>Assemblies of the game's own code beside Assembly-CSharp.</summary>
     public List<string> Assemblies { get; set; } = [];
+
+    /// <summary>The files to keep of a game without Unity, as paths in its folder.</summary>
+    public List<string> Files { get; set; } = [];
 
     /// <summary>The Unity version of kept builds that don't name it, which only an IL2CPP game needs.</summary>
     public string? UnityVersion { get; set; }

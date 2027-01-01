@@ -33,17 +33,17 @@ for example because you haven't exported the data yet. If there is no way to com
 
 ## Commands
 
-| Command             | What you can do with it                                                                                                                    |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `init`              | Create `diffodil.toml` and save the installed build. Use `--game`, `--store` and `--export` for anything that isn't found automatically    |
-| `check`             | Compare two builds and check your mods. Choose other builds with `--from` and `--to`                                                       |
-| `show <name>...`    | See the diff of a member, type, table or record, or everything linked to one of your files. You can also look up things that didn't change |
-| `show --linked`     | See all open changes that are linked to your files. Use `--not-linked` for the others                                                      |
-| `show --problems`   | See possible errors in the exported data, such as a column that is suddenly empty                                                          |
-| `show --new-fields` | See new fields with game data, and where your files already use them                                                                       |
-| `show --empty`      | See tables and columns that are empty in both builds. They may be missing from your export by mistake                                      |
-| `done <name>...`    | Mark changes as done. Use `--rest` for all that are still open                                                                             |
-| `keep`              | Save the installed build without comparing it. Run this on a schedule if you don't want to miss a build                                    |
+| Command             | What you can do with it                                                                                                                                                                    |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `init`              | Create `diffodil.toml` and save the installed build. Use `--game`, `--store` and `--export` for anything that isn't found automatically                                                    |
+| `check`             | Compare two builds and check your mods. Choose other builds with `--from` and `--to`                                                                                                       |
+| `show <name>...`    | See the diff of a member, type, table or record, or everything linked to one of your files. You can also look up things that didn't change                                                 |
+| `show --linked`     | See all open changes that are linked to your files. Use `--not-linked` for the others                                                                                                      |
+| `show --problems`   | See possible errors in the exported data, such as a column that is suddenly empty                                                                                                          |
+| `show --new-fields` | See new fields with game data, and where your files already use them                                                                                                                       |
+| `show --empty`      | See tables and columns that are empty in both builds. They may be missing from your export by mistake                                                                                      |
+| `done <name>...`    | Mark changes as done. Use `--rest` for all that are still open                                                                                                                             |
+| `keep`              | Save the installed build without comparing it. Run this on a schedule if you don't want to miss a build. With `--newest 3`, older builds are deleted, except one that the next check needs |
 
 For `--from` and `--to`, you can use the number of a saved build, a folder with a build, a copy of
 the whole game or an `Assembly-CSharp.dll`. If the build number can't be read from there, put it in
@@ -80,6 +80,7 @@ app = 2382520 # the game's number in Steam
 store = "../builds" # optional: where to save builds
 folder = "server" # optional: a folder inside the game, such as a dedicated server
 assemblies = ["Game.Core"] # optional: more assemblies with the game's own code (Mono only)
+files = ["resources/app.asar"] # optional: what to save of a game without Unity
 references = ["lib"] # optional: folders with other assemblies that your mods need
 unity_version = "6000.3.23f1" # optional: for IL2CPP builds that you saved without Diffodil
 

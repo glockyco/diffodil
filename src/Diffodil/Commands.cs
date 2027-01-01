@@ -291,10 +291,23 @@ internal static class Commands
 
     private static Command Keep()
     {
+        Option<int?> newest = new("--newest")
+        {
+            Description =
+                "Delete saved builds except this many of the newest ones. Builds that the next check needs always stay",
+        };
+        newest.Validators.Add(result =>
+        {
+            if (result.GetValueOrDefault<int?>() is < 2)
+                result.AddError("--newest has to be 2 or more, because a check needs two builds.");
+        });
         Command command = new(
             "keep",
             "Save the installed build without comparing it, for example from a scheduled task. Steam replaces the old files with the next update"
-        );
+        )
+        {
+            newest,
+        };
         command.SetAction(parsed =>
             Guard(() =>
             {
@@ -304,10 +317,20 @@ internal static class Commands
                         $"Steam game {project.Game.App} is not installed here."
                     );
                 var kept = Checker.Keep(project, game);
+                var deleted = parsed.GetValue(newest) is { } count
+                    ? project.OpenStore().DeleteOld(count, Checker.Needed(project, game))
+                    : [];
                 Print(
-                    kept.Added
-                        ? $"Saved build {kept.BuildId} in {kept.Folder}."
-                        : $"Build {kept.BuildId} is already in {kept.Folder}."
+                    (
+                        kept.Added
+                            ? $"Saved build {kept.BuildId} in {kept.Folder}."
+                            : $"Build {kept.BuildId} is already in {kept.Folder}."
+                    )
+                        + (
+                            deleted.Count > 0
+                                ? $" Deleted the old builds {string.Join(", ", deleted)}."
+                                : ""
+                        )
                 );
                 return Ran;
             })

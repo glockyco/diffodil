@@ -46,6 +46,34 @@ internal sealed class BuildStore(string folder)
         );
     }
 
+    /// <summary>
+    /// Deletes all but the newest builds and those that are still needed. Leaves folders alone that hold anything else than what
+    /// Diffodil saved there.
+    /// </summary>
+    /// <returns>The deleted builds.</returns>
+    public IReadOnlyList<string> DeleteOld(int newest, IReadOnlyCollection<string> needed)
+    {
+        string[] old =
+        [
+            .. Builds
+                .SkipLast(newest)
+                .Where(build =>
+                    !needed.Contains(build, StringComparer.Ordinal)
+                    && IsOnlySaved(Path.Combine(Folder, build))
+                ),
+        ];
+        foreach (string build in old)
+            Directory.Delete(Path.Combine(Folder, build), recursive: true);
+        return old;
+    }
+
+    private static bool IsOnlySaved(string folder) =>
+        BuildInfo.Read(folder) is { } info
+        && Directory
+            .EnumerateFileSystemEntries(folder)
+            .Select(path => Path.GetFileName(path))
+            .All(name => name == BuildInfo.FileName || info.Files.ContainsKey(name));
+
     /// <summary>Build numbers from the oldest to the newest. They can have more digits than any number type.</summary>
     public static Comparer<string> ByNumber { get; } =
         Comparer<string>.Create(

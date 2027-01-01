@@ -55,15 +55,18 @@ internal sealed class Checker
 
     /// <summary>Whether there is a Unity game to read. Exported data can be compared without one.</summary>
     private bool HasCode(CheckOptions options) =>
-        _project.Data.Export is null
-        || new[] { options.From, options.To }.Any(build =>
-            build is not null && !BuildStore.IsBuild(build)
-        )
-        || _project.OpenStore().Builds.Count > 0
-        || (
-            _installed is null
-                ? _project.ExportedBuilds().Count == 0
-                : GameInstall.IsUnity(CodeFolder(_installed))
+        _project.Game.Files.Count == 0
+        && (
+            _project.Data.Export is null
+            || new[] { options.From, options.To }.Any(build =>
+                build is not null && !BuildStore.IsBuild(build)
+            )
+            || _project.OpenStore().Builds.Count > 0
+            || (
+                _installed is null
+                    ? _project.ExportedBuilds().Count == 0
+                    : GameInstall.IsUnity(CodeFolder(_installed))
+            )
         );
 
     private Result CompareBuilds(CheckOptions options)
@@ -115,8 +118,20 @@ internal sealed class Checker
     /// <summary>Compares what was exported from two builds of a game whose code can't be read.</summary>
     private Result CompareExports(CheckOptions options)
     {
+        if (_project.Data.Export is null)
+            throw new UserErrorException(
+                "Only the exported data of a game without Unity can be compared. Add its path as export under [data] in diffodil.toml."
+            );
+        if (_project.Game.Files.Count > 0)
+            KeepInstalled();
         var builds = _project.ExportedBuilds();
-        string newer = options.To ?? _installed?.Manifest.BuildId ?? builds[^1];
+        string newer = options.To
+            ?? _installed?.Manifest.BuildId
+            ?? (
+                builds is [.., var newest]
+                    ? newest
+                    : throw new UserErrorException("There is no export to compare yet.")
+            );
         string? older = options.From ?? Start(builds, newer);
         _notes.Add(
             (
@@ -241,13 +256,29 @@ internal sealed class Checker
     private string CodeFolder(InstalledGame game) =>
         Path.Combine(game.Folder, _project.Game.Folder ?? "");
 
-    public static KeepResult Keep(ProjectFile project, InstalledGame game) =>
-        BuildKeeper.Keep(
-            Path.Combine(game.Folder, project.Game.Folder ?? ""),
+    public static KeepResult Keep(ProjectFile project, InstalledGame game)
+    {
+        string folder = Path.Combine(game.Folder, project.Game.Folder ?? "");
+        return BuildKeeper.Keep(
+            folder,
             game.ManifestPath,
             project.OpenStore().Folder,
-            project.Game.Assemblies
+            project.Game.Files.Count > 0
+                ? GameInstall.Of(folder, project.Game.Files)
+                : GameInstall.Find(folder, project.Game.Assemblies)
         );
+    }
+
+    /// <summary>The builds that the next comparison of a project can start from.</summary>
+    public static IReadOnlyCollection<string> Needed(ProjectFile project, InstalledGame game) =>
+        [
+            game.Manifest.BuildId,
+            .. new[]
+            {
+                DoneFile.Load(project.Folder).Build,
+                Result.TryLoad(project.Folder)?.Old,
+            }.OfType<string>(),
+        ];
 
     /// <summary>Opens a build by its number or path. "27780548=path" gives the build at a path its number.</summary>
     private BuildFolder Open(BuildStore store, string build)
@@ -361,7 +392,7 @@ internal sealed class Checker
         [
             .. ModNames
                 .Of(_project.Mods?.Find(_project.Root) ?? [])
-                .Select(mod => (Path: Path.Combine(_project.Root, mod.File), mod.Name))
+                .Select(mod => (Path: Path.GetFullPath(mod.File, _project.Root), mod.Name))
                 .Where(mod => ModCheck.UsesGame(mod.Path, assemblies)),
         ];
         if (mods.Length == 0)

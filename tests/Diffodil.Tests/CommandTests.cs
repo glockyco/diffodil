@@ -840,6 +840,29 @@ public sealed class CommandTests : IDisposable
     }
 
     [Fact]
+    public void KeepsTheBuildThatTheNextCheckNeeds()
+    {
+        Init();
+        UpdateWithChanges();
+        Expect(0, "check");
+        Expect(0, "done", "Shop.Price", "--note", "Done");
+        foreach (string build in new[] { "300", "400" })
+        {
+            Update(build, Game, Exported);
+            Expect(0, "keep");
+        }
+
+        // The changes since build 100 are still open.
+        Assert.Contains(
+            "old builds 200.",
+            Expect(0, "keep", "--newest", "2"),
+            StringComparison.Ordinal
+        );
+        Assert.True(Directory.Exists(_folder.At("builds", "100")));
+        Expect(2, "keep", "--newest", "1");
+    }
+
+    [Fact]
     public void WritesAFileThatItCanRead()
     {
         _folder.Write("project/docs/OLD.MD", "Shop.Price\n");

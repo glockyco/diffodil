@@ -9,13 +9,12 @@ internal static class BuildKeeper
         string gameDirectory,
         string manifestPath,
         string store,
-        IReadOnlyList<string> assemblies
+        GameInstall install
     )
     {
         var manifest = AppManifest.Read(manifestPath);
         manifest.RequireFolder(gameDirectory);
         manifest.RequireFinishedUpdate();
-        var install = GameInstall.Find(gameDirectory, assemblies);
         string target = Path.Combine(store, manifest.BuildId);
         // Most checks find the build already there. They must not need to write, because the sandbox of a coding agent often
         // allows that only in the project.
