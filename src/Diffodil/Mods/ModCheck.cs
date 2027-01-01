@@ -14,7 +14,7 @@ internal sealed record ModCheckResult(
 
 /// <summary>Why a mod doesn't fit a game version.</summary>
 /// <param name="Assembly">
-/// The assembly that lacks what the mod needs. Null when the attributes of a patch don't
+/// The assembly that lacks what the mod needs, or the mod itself when it is damaged. Null when the attributes of a patch don't
 /// name a target, which no version of the game changes.
 /// </param>
 internal sealed record ModProblem(string Text, string? Assembly);
@@ -41,17 +41,22 @@ internal sealed class ModCheck
         BuildFolder.MainAssembly
     );
 
-    /// <summary>Whether a file is a .NET assembly that uses the game's code. A mod's folder can also hold libraries.</summary>
+    /// <summary>
+    /// Whether a file is a .NET assembly that uses the game's code. A mod's folder can also hold libraries. A damaged assembly
+    /// counts, so that the check reports it.
+    /// </summary>
     public static bool UsesGame(string path)
     {
+        if (!AssemblyFile.HoldsNet(path))
+            return false;
         try
         {
-            using var module = ModuleDefinition.ReadModule(path);
+            using var module = AssemblyFile.Open(path, new ReaderParameters(), AssemblyPart.Header);
             return module.AssemblyReferences.Any(item => item.Name == GameAssembly);
         }
-        catch (BadImageFormatException)
+        catch (UserErrorException)
         {
-            return false;
+            return true;
         }
     }
 
@@ -62,14 +67,21 @@ internal sealed class ModCheck
         ModuleDefinition module;
         try
         {
-            module = ModuleDefinition.ReadModule(
+            module = AssemblyFile.Open(
                 path,
-                new ReaderParameters { AssemblyResolver = references }
+                new ReaderParameters { AssemblyResolver = references },
+                AssemblyPart.Code
             );
         }
-        catch (BadImageFormatException error)
+        catch (UserErrorException error)
         {
-            throw new UserErrorException($"{path} is not a .NET assembly: {error.Message}");
+            // This is a problem of one mod, so the others are still checked.
+            return new ModCheckResult(
+                0,
+                0,
+                [new ModProblem(error.Message, Path.GetFileNameWithoutExtension(path))],
+                []
+            );
         }
 
         using (module)

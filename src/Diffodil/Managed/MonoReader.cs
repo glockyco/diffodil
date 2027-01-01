@@ -1,9 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using Diffodil.Comparison;
+using Diffodil.Mods;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
-using Mono.Cecil.Rocks;
 
 namespace Diffodil.Managed;
 
@@ -18,15 +18,11 @@ internal sealed class MonoReader : IDisposable
 
     public MonoReader(string path)
     {
-        try
-        {
-            _module = ModuleDefinition.ReadModule(path, new ReaderParameters { InMemory = true });
-        }
-        catch (BadImageFormatException error)
-        {
-            throw new UserErrorException($"{path} is not a .NET assembly: {error.Message}");
-        }
-
+        _module = AssemblyFile.Open(
+            path,
+            new ReaderParameters { InMemory = true },
+            AssemblyPart.Code
+        );
         _assembly = path;
     }
 
@@ -353,7 +349,6 @@ internal sealed class MonoReader : IDisposable
     private List<string> List(MethodDefinition method, GeneratedNames names)
     {
         var body = method.Body;
-        body.SimplifyMacros();
         Dictionary<Instruction, int> index = new(body.Instructions.Count);
         foreach (var instruction in body.Instructions)
             index[instruction] = index.Count;
@@ -514,7 +509,9 @@ internal sealed class MonoReader : IDisposable
             {
                 names.Own(
                     StateMachine(
-                        (attribute.ConstructorArguments[0].Value as TypeReference)?.Resolve()
+                        (
+                            attribute.ConstructorArguments.FirstOrDefault().Value as TypeReference
+                        )?.Resolve()
                     )
                 );
                 found.Add(name);

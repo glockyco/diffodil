@@ -315,6 +315,53 @@ public sealed class ModCheckTests : IDisposable
         );
 
     [Fact]
+    public void ReportsADamagedModBesideTheOthers()
+    {
+        string game = _folder.Compile("builds/1", "Assembly-CSharp", Game);
+        _folder.Compile("builds/2", "Assembly-CSharp", Game + "public class More { }");
+        const string Mod = "class Use { int A(Npc npc) => npc.Level; }";
+        _folder.Compile("mods", "Whole", Mod, game);
+        _folder.Write("mods/native.dll", "not .NET");
+        string cut = _folder.Compile("mods", "Cut", Mod, game);
+        byte[] bytes = File.ReadAllBytes(cut);
+        File.WriteAllBytes(cut, bytes[..(bytes.Length / 2)]);
+        // The code of the only method lies behind the headers, at 0x250. Cecil reads it long after it opened the file.
+        string hole = _folder.Compile("mods", "Hole", Mod, game);
+        bytes = File.ReadAllBytes(hole);
+        bytes.AsSpan(0x250, 8).Clear();
+        File.WriteAllBytes(hole, bytes);
+
+        var result = CheckProject("");
+        Assert.Empty(result.NotChecked);
+        Assert.Equal(["Cut.dll", "Hole.dll", "Whole.dll"], result.Mods.Select(mod => mod.Mod));
+        Assert.Contains(cut, Assert.Single(result.Mods[0].Problems), StringComparison.Ordinal);
+        Assert.Contains(hole, Assert.Single(result.Mods[1].Problems), StringComparison.Ordinal);
+        Assert.Empty(result.Mods[2].Problems);
+        Assert.Equal(2, result.Mods[2].References);
+    }
+
+    [Fact]
+    public void NamesADamagedAssemblyOfTheGame()
+    {
+        Check("class Use { int A(Npc npc) => npc.Level; }");
+        string game = _folder.At("checked", "Assembly-CSharp.dll");
+        File.WriteAllBytes(game, File.ReadAllBytes(game)[..1000]);
+        using ReferenceFolder references = new([_folder.At("checked")]);
+        foreach (
+            var read in new Action[]
+            {
+                () => ModCheck.Run(_folder.At("mod", "Mod.dll"), references),
+                () => new Managed.MonoReader(game).Dispose(),
+            }
+        )
+            Assert.Contains(
+                game,
+                Assert.Throws<UserErrorException>(read).Message,
+                StringComparison.Ordinal
+            );
+    }
+
+    [Fact]
     public void ListsAProblemWithAnInstalledAssemblyAsNew()
     {
         string old = _folder.Compile("full", "Assembly-CSharp", Game + "public class Older { }");

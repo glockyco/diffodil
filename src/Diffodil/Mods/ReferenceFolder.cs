@@ -82,10 +82,9 @@ internal sealed partial class ReferenceFolder : IAssemblyResolver
             return assembly;
         if (!_paths.TryGetValue(name.Name, out string? path))
             throw new AssemblyResolutionException(name);
-        return _loaded[name.Name] = AssemblyDefinition.ReadAssembly(
-            path,
-            new ReaderParameters { AssemblyResolver = this }
-        );
+        return _loaded[name.Name] = AssemblyFile
+            .Open(path, new ReaderParameters { AssemblyResolver = this }, AssemblyPart.Members)
+            .Assembly;
     }
 
     /// <summary>

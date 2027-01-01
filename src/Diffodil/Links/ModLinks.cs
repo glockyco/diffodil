@@ -37,11 +37,12 @@ internal sealed class ModLinks
         ModuleDefinition module;
         try
         {
-            module = ModuleDefinition.ReadModule(path);
+            module = AssemblyFile.Open(path, new ReaderParameters(), AssemblyPart.Code);
         }
-        catch (BadImageFormatException)
+        catch (UserErrorException)
         {
-            // A mod's folder can hold native libraries, which use no game code by name.
+            // A mod's folder can hold native libraries, which use no game code by name. The check of the mods reports a
+            // damaged mod, and the links of the others still count.
             return [];
         }
 
