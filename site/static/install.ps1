@@ -23,10 +23,16 @@
         if (Test-Path $target) { Remove-Item $target -Recurse -Force }
         New-Item -ItemType Directory (Split-Path $target) -Force | Out-Null
         Move-Item "$work/$name" $target
-        $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+        # Read and write the registry, because [Environment] would replace entries such as %USERPROFILE%\bin with their value.
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+        $path = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
         if (($path -split ';') -notcontains $target) {
-            [Environment]::SetEnvironmentVariable('Path', "$path;$target".TrimStart(';'), 'User')
+            $kind = if ($path) { $key.GetValueKind('Path') } else { 'ExpandString' }
+            $key.SetValue('Path', "$path;$target".TrimStart(';'), $kind)
+            # Tells running programs about the change. The variable itself doesn't exist.
+            [Environment]::SetEnvironmentVariable('DIFFODIL_INSTALLED', $null, 'User')
         }
+        $key.Close()
 
         $env:Path = "$env:Path;$target"
         Write-Output "Installed Diffodil $(& "$target\diffodil.exe" --version) in $target. Open a new terminal to run it as diffodil."
