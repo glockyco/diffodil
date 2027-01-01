@@ -1,0 +1,39 @@
+name: Publish
+
+# Publishing a release on GitHub sends its package to NuGet. NuGet trusts this file (Trusted Publishing in the account
+# glockyco), so there is no key to keep.
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  nuget:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Download the package
+        run: |
+          gh release download "$TAG" --pattern "*.nupkg" --pattern SHA256SUMS
+          sha256sum --check --ignore-missing SHA256SUMS
+
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        id: login
+        with:
+          user: glockyco
+
+      - name: Push
+        env:
+          KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "*.nupkg" --api-key "$KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

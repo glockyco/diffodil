@@ -1,7 +1,7 @@
 name: Release
 
-# A tag such as v1.0.0 builds and tests the binaries and creates a draft of the release. Publishing the draft and the NuGet
-# package is done by hand.
+# A tag such as v1.0.0 builds and tests the binaries and creates a draft of the release. Somebody checks the draft and
+# publishes it, and then publish.yml sends the package to NuGet.
 on:
   push:
     tags: ["v*"]
