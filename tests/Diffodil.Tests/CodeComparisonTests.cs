@@ -220,6 +220,48 @@ public sealed class CodeComparisonTests : IDisposable
     }
 
     [Fact]
+    public void FindsEveryTagInALine()
+    {
+        _folder.Write(
+            "facts.json",
+            """
+            [
+              { "id": "player", "type": "Player", "member": "Mana" },
+              { "id": "player.damage", "type": "Player", "member": "Damage" },
+              { "id": "player.tick", "type": "Player", "member": "Tick" },
+              { "id": "table", "type": "Table", "member": "Rows" }
+            ]
+            """
+        );
+        _folder.Write(
+            "docs/a.md",
+            """
+            `fact:player.damage` and (fact:player.tick), fact: table.
+            [fact:player.damage] <!-- fact:player-->
+            fact:player.gone fact:player.damages fact:table_2
+            """
+        );
+        var result = Run(
+            """
+            text = { files = ["docs/*.md"] }
+            structured = [{ files = ["facts.json"], id = "id", tag = "fact:" }]
+            """
+        );
+        string[] Lines(string name) =>
+            [
+                .. Places(result, name)
+                    .Where(place => place.Contains("a.md", StringComparison.Ordinal)),
+            ];
+        Assert.Equal(
+            ["Structured docs/a.md 1 (player.damage)", "Structured docs/a.md 2 (player.damage)"],
+            Lines("Player.Damage")
+        );
+        Assert.Equal(["Structured docs/a.md 1 (player.tick)"], Lines("Player.Tick"));
+        Assert.Equal(["Structured docs/a.md 1 (table)"], Lines("Table.Rows"));
+        Assert.Equal(["Structured docs/a.md 2 (player)"], Lines("Player.Mana"));
+    }
+
+    [Fact]
     public void ReadsCitationsAndMentions()
     {
         _folder.Write(

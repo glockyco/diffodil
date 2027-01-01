@@ -67,29 +67,47 @@ internal static class StructuredLinks
         Dictionary<string, List<(string Type, string? Member)>> targets
     )
     {
+        // An ID can begin with another one, so the longest has to be tried first.
+        string[] ids = [.. targets.Keys.OrderByDescending(id => id.Length)];
         foreach (string file in texts)
         {
             int number = 0;
             foreach (string line in File.ReadLines(Path.Combine(root, file)))
             {
                 number++;
-                int start = line.IndexOf(tag, StringComparison.Ordinal);
-                if (start < 0)
-                    continue;
-                string id = line[(start + tag.Length)..]
-                    .TrimStart()
-                    .Split([' ', '\t', ',', ';', '*', '<'], 2)[0];
-                if (!targets.TryGetValue(id, out var named))
-                    continue;
-                foreach (var (type, member) in named)
-                    yield return new Link(
-                        type,
-                        member,
-                        null,
-                        new Place(LinkKind.Structured, file, $"{number} ({id})")
-                    );
+                for (
+                    int start = line.IndexOf(tag, StringComparison.Ordinal);
+                    start >= 0;
+                    start = line.IndexOf(tag, start + tag.Length, StringComparison.Ordinal)
+                )
+                {
+                    string rest = line[(start + tag.Length)..].TrimStart();
+                    if (Array.Find(ids, id => StartsWithId(rest, id)) is not { } id)
+                        continue;
+                    foreach (var (type, member) in targets[id])
+                        yield return new Link(
+                            type,
+                            member,
+                            null,
+                            new Place(LinkKind.Structured, file, $"{number} ({id})")
+                        );
+                }
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a text begins with a whole ID. In "player.damage.beta", the ID "player.damage" is only a part of another one. A
+    /// dot at the end of a sentence ends the ID.
+    /// </summary>
+    private static bool StartsWithId(string text, string id)
+    {
+        if (!text.StartsWith(id, StringComparison.Ordinal))
+            return false;
+        var rest = text.AsSpan(id.Length);
+        if (rest is ['.' or '-' or '/' or ':' or '+', ..])
+            rest = rest[1..];
+        return rest.IsEmpty || !(char.IsLetterOrDigit(rest[0]) || rest[0] == '_');
     }
 
     private static List<JsonElement> Items(string root, string file, StructuredFiles source)
