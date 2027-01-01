@@ -22,6 +22,9 @@ internal enum LinkKind
     /// <summary>A text has a single rare word that is the record's name.</summary>
     MayName,
 
+    /// <summary>A text names a class without saying which member it means.</summary>
+    NamesType,
+
     /// <summary>A text has a rare number that was the old value.</summary>
     OldValue,
 }

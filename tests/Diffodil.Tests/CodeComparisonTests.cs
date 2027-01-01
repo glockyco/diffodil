@@ -242,6 +242,28 @@ public sealed class CodeComparisonTests : IDisposable
     }
 
     [Fact]
+    public void LinksAClassWithoutAMemberAsAGuess()
+    {
+        _folder.Write(
+            "docs/a.md",
+            "`Player` is the hero.\nA Player walks. `Nobody` and `player` mean nothing.\n"
+        );
+        _folder.Write("docs/b.cs", "/// <see cref=\"Player\"/>\n// `Player` has Player.Mana\n");
+        var result = Run("""text = { files = ["docs/*"] }""");
+        Assert.Equal(
+            ["NamesType docs/a.md 1", "NamesType docs/b.cs 1", "NamesType docs/b.cs 2"],
+            Places(result, "Player.Damage")
+        );
+        // The second file says exactly what it depends on here.
+        Assert.Equal(
+            ["Mention docs/b.cs 2", "NamesType docs/a.md 1"],
+            Places(result, "Player.Mana")
+        );
+        // A class inside of it is another class.
+        Assert.Empty(Places(result, "Player.Bag.Slots"));
+    }
+
+    [Fact]
     public void AcceptsACitationOfWhatOnlyTheNewBuildHas()
     {
         Compile("2", New.Replace("Tick()", "Tock()", StringComparison.Ordinal));

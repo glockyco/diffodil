@@ -321,6 +321,7 @@ internal sealed class Answer(bool all)
                     LinkKind.Mention => "mentioned",
                     LinkKind.SharesField => "same field used",
                     LinkKind.MayName => "maybe mentioned",
+                    LinkKind.NamesType => "class mentioned",
                     _ => "old value maybe",
                 };
                 string place = Some(where, most);
@@ -329,6 +330,7 @@ internal sealed class Answer(bool all)
                     is LinkKind.Citation
                         or LinkKind.Mention
                         or LinkKind.MayName
+                        or LinkKind.NamesType
                         or LinkKind.OldValue;
                 return (
                     How: how,

@@ -60,10 +60,12 @@ internal sealed record ChangeGroup(
 
     private static bool Concerns(Link link, MemberChange change, string linkedType)
     {
-        if (link.Member is null)
+        if (link.Member is null && link.Place.Kind != LinkKind.NamesType)
             return true;
         if (linkedType != change.Key.Type)
             return false;
+        if (link.Member is null)
+            return true;
         // Naming a type depends on its declaration only.
         if (link.Place.Kind == LinkKind.UsesType || change.Key.Kind == MemberKind.Type)
             return link.Place.Kind == LinkKind.UsesType && change.Key.Kind == MemberKind.Type;

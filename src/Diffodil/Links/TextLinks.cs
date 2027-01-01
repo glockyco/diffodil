@@ -6,7 +6,8 @@ namespace Diffodil.Links;
 
 /// <summary>
 /// Links from texts and code of ours. <c>server-scripts/File.cs:Member</c> is a citation and must name a member.
-/// <c>Type.Member</c> and <c>File.cs:Member</c> elsewhere count when the old build has that member.
+/// <c>Type.Member</c> and <c>File.cs:Member</c> elsewhere count when the old build has that member. A class alone, in
+/// backquotes or as <c>cref</c>, is a guess, because it doesn't say what the text depends on.
 /// </summary>
 internal sealed partial class TextLinks
 {
@@ -53,6 +54,11 @@ internal sealed partial class TextLinks
                     reader.ReadDotted(
                         match.Value.Split('.'),
                         new Place(LinkKind.Mention, file, where)
+                    );
+                foreach (Match match in LoneType().Matches(line))
+                    reader.ReadType(
+                        match.Groups["type"].Value,
+                        new Place(LinkKind.NamesType, file, where)
                     );
             }
         }
@@ -107,6 +113,13 @@ internal sealed partial class TextLinks
             _links.UnionWith(
                 Named(_older, _older.TypesNamed(parts[index]), parts[index + 1], place)
             );
+    }
+
+    private void ReadType(string name, Place place)
+    {
+        // Several classes with the same name say nothing about which one is meant.
+        if (_older.TypesNamed(name) is [var type])
+            _links.Add(new Link(type, null, null, place));
     }
 
     private static IEnumerable<Link> Named(
@@ -169,6 +182,12 @@ internal sealed partial class TextLinks
 
     [GeneratedRegex(@"(?<![\w.])[A-Za-z_]\w*(\.[A-Za-z_]\w*)+", RegexOptions.ExplicitCapture)]
     private static partial Regex Dotted();
+
+    [GeneratedRegex(
+        @"`(?<type>[A-Z]\w+(\.[A-Z]\w+)*)`|cref=""(?<type>[A-Z]\w+(\.[A-Z]\w+)*)""",
+        RegexOptions.ExplicitCapture
+    )]
+    private static partial Regex LoneType();
 
     [GeneratedRegex("_00[2-7][0-9A-F]")]
     private static partial Regex EscapedCharacter();

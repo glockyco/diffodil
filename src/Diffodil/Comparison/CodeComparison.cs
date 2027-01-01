@@ -151,18 +151,29 @@ internal static class CodeComparison
         }
         else
         {
+            List<string> added = [];
             foreach (string path in newer.Assemblies)
             {
                 if (pairs.Remove(Path.GetFileName(path), out string? match))
                     both.Add((match, path));
                 else
-                    notes.Add(
-                        $"{Path.GetFileName(path)} is only in the new build and was not compared."
-                    );
+                    added.Add(Path.GetFileName(path));
             }
 
-            notes.AddRange(
-                pairs.Keys.Select(name => $"{name} is only in the old build and was not compared.")
+            AddOnlyIn("new", added);
+            AddOnlyIn("old", [.. pairs.Keys]);
+        }
+
+        // A copy of a build that somebody made by hand often has only some of the game's assemblies.
+        void AddOnlyIn(string build, IReadOnlyList<string> names)
+        {
+            if (names.Count == 0)
+                return;
+            string some = string.Join(", ", names.Take(3));
+            notes.Add(
+                names.Count == 1
+                    ? $"{some} is only in the {build} build and was not compared."
+                    : $"{names.Count} DLLs are only in the {build} build and were not compared: {some}{(names.Count > 3 ? $" and {names.Count - 3} more" : "")}."
             );
         }
 
