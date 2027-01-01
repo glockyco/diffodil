@@ -7,7 +7,9 @@
   const headings = [...guide.matchAll(/^## (.*)$/gm)].map((match) => match[1]);
   const html = (marked.parse(guide) as string)
     .replaceAll(/<h2>(.*?)<\/h2>/g, (_, text) => `<h2 id="${id(text)}">${text}</h2>`)
-    .replaceAll("<table>", '<div class="scroll"><table>')
+    // Somebody without a mouse can scroll these too.
+    .replaceAll("<table>", '<div class="scroll" role="region" aria-label="Table" tabindex="0"><table>')
+    .replaceAll("<pre>", '<pre role="region" aria-label="Example file" tabindex="0">')
     .replaceAll("</table>", "</table></div>");
 </script>
 

@@ -13,13 +13,21 @@
   <code
     >{#each text.split(/(?<=\/)(?=\w)/) as part}{part}<wbr />{/each}</code
   >
-  <button type="button" onclick={copy} aria-label="Copy {label}">
-    <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
-  </button>
+  <button type="button" onclick={copy} aria-label="Copy {label}">{copied ? "Copied" : "Copy"}</button>
+  <!-- Beside the button, because its label hides what changes inside of it from screen readers. -->
+  <span class="heard" role="status">{copied ? "Copied" : ""}</span>
 </div>
 
 <style>
+  .heard {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   .box {
+    position: relative;
     display: flex;
     align-items: stretch;
     justify-content: space-between;

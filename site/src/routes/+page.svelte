@@ -88,17 +88,17 @@
 <section class="wrap limits">
   <h2>Supported games</h2>
   <p>
-    Diffodil works with Unity games that you installed through Steam. Mono games work best. If there is a <code>GameAssembly.dll</code> in the game's folder, it's an IL2CPP game.
+    Diffodil works with Unity games that you installed through Steam, on Windows, macOS and Linux. Mono games work best. If there is a <code>GameAssembly.dll</code> in the game's folder, it's an IL2CPP game.
   </p>
   <h3>Mono</h3>
   <p>You see a C# diff of every change, and which patches and calls in your mods are broken.</p>
   <h3>IL2CPP</h3>
   <p>
-    There is only a list of methods that may have changed, without C#. Expect false alarms. In tests with three updates of one game, about half of the methods hadn't really changed. To check your mods, start the updated game once with MelonLoader or BepInEx first.
+    There is only a list of methods that may have changed, without C#. Expect false alarms. In tests with three updates of one game, about half of the methods hadn't really changed. To check your mods, start the updated game once with MelonLoader or BepInEx first. Only the Windows versions of these games can be compared.
   </p>
   <h3>Data</h3>
   <p>
-    If you export the game's data to SQLite or JSON files, you can compare those too.
+    If you export the game's data to SQLite or JSON files, you can compare those too. This also works for games without Unity.
   </p>
   <p><a href="/guide#limits">All limits</a></p>
 </section>
@@ -131,6 +131,9 @@
   </div>
   <p>
     You don't need administrator rights. After the installation, run <code>diffodil init</code> in your project's folder. If you have mods, build them first. Don't publish the new <code>.diffodil</code> folder, because there is code from the game in it.
+  </p>
+  <p>
+    To update Diffodil, run the same command again. If something doesn't work, you can <a href="https://github.com/glockyco/diffodil/issues">open an issue</a>.
   </p>
 </section>
 
