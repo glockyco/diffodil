@@ -22,6 +22,18 @@ internal static class HarmonyStub
                 public HarmonyPatch(string methodName, params Type[] argumentTypes) { }
                 public HarmonyPatch(string methodName, MethodType methodType) { }
                 public HarmonyPatch(MethodType methodType) { }
+                public HarmonyPatch(Type declaringType, MethodType methodType) { }
+                public HarmonyPatch(Type declaringType, MethodType methodType, params Type[] argumentTypes) { }
+            }
+            public enum ArgumentMode { Default, Original }
+            [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Parameter, AllowMultiple = true)]
+            public class HarmonyArgument : Attribute
+            {
+                public HarmonyArgument(string originalName) { }
+                public HarmonyArgument(string originalName, ArgumentMode mode) { }
+                public HarmonyArgument(int index) { }
+                public HarmonyArgument(string originalName, string newName) { }
+                public HarmonyArgument(int index, string name) { }
             }
             public class HarmonyPrefix : Attribute { }
             public class HarmonyPostfix : Attribute { }

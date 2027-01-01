@@ -49,7 +49,7 @@ internal sealed record HarmonyHook(
         return found
             .GroupBy(
                 item =>
-                    $"{item.Target.Type}::{item.Target.MethodName}({string.Join(',', item.Target.Arguments ?? ["?"])})",
+                    $"{item.Target.Type}::{item.Target.MethodName}({string.Join(',', item.Target.ParameterTypes ?? ["?"])})",
                 StringComparer.Ordinal
             )
             .Select(group => new HarmonyHook(
@@ -85,6 +85,17 @@ internal sealed record HarmonyHook(
         && method.Name != "Transpiler"
         && !Has(method, "HarmonyTranspiler")
         && !Has(method, "HarmonyReversePatch");
+
+    /// <summary>
+    /// The parameter that gets the result in a pass-through postfix. Harmony fills the first parameter that way when the
+    /// postfix returns the same type, whatever its name is.
+    /// </summary>
+    public static ParameterDefinition? ResultParameter(MethodDefinition method) =>
+        (method.Name == "Postfix" || Has(method, "HarmonyPostfix"))
+        && method.Parameters.FirstOrDefault() is { } first
+        && first.ParameterType.FullName == method.ReturnType.FullName
+            ? first
+            : null;
 
     private static bool Has(MethodDefinition method, string attribute) =>
         method.CustomAttributes.Any(item => item.AttributeType.Name == attribute);

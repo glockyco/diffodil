@@ -147,9 +147,9 @@ internal sealed class ModLinks
         {
             if (hook.Target is not { Type: { } type, MethodName: { } name } target)
                 continue;
-            string? signature = target.Arguments is null
+            string? signature = target.ParameterTypes is null
                 ? null
-                : $"{name}({string.Join(',', target.Arguments)})";
+                : $"{name}({string.Join(',', target.ParameterTypes)})";
             Add(GameType(type), name, signature, new Place(LinkKind.Patches, _mod, hook.Name));
         }
     }

@@ -30,9 +30,9 @@ public sealed class ModCheckTests : IDisposable
     public void Dispose() => _folder.Dispose();
 
     /// <summary>Builds a mod against the full game and checks it against another version of the game.</summary>
-    private ModCheckResult Check(string mod, string? game = null)
+    private ModCheckResult Check(string mod, string? game = null, string full = Game)
     {
-        string built = _folder.Compile("full", "Assembly-CSharp", Game);
+        string built = _folder.Compile("full", "Assembly-CSharp", full);
         string harmony = _folder.Compile("loader", "0Harmony", HarmonyStub.Source);
         _folder.Compile("checked", "Assembly-CSharp", game ?? Game);
         string dll = _folder.Compile("mod", "Mod", Usings + mod, built, harmony);
@@ -347,6 +347,88 @@ public sealed class ModCheckTests : IDisposable
             "BepInEx creates new assemblies",
             Assert.Throws<UserErrorException>(() => new ReferenceFolder([folder])).Message,
             StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public void TakesAConstructorWithoutArgumentsForTheOneWithoutParameters()
+    {
+        var result = Check(
+            """
+            [HarmonyPatch(typeof(Two), MethodType.Constructor)] class Both { static void Postfix() { } }
+            [HarmonyPatch(typeof(Two), MethodType.Constructor, typeof(int))] class Named { static void Postfix(int size) { } }
+            [HarmonyPatch(typeof(One), MethodType.Constructor)] class Missing { static void Postfix() { } }
+            """,
+            Constructors,
+            Constructors
+        );
+        Assert.Equal(
+            ["patch Missing.Postfix: One..ctor() has 0 matches instead of 1"],
+            Texts(result)
+        );
+    }
+
+    private const string Constructors = """
+        public class Two { public Two() { } public Two(int size) { } }
+        public class One { public One(int size) { } }
+        """;
+
+    [Fact]
+    public void ComparesTheResultOfAPassThroughPostfix()
+    {
+        var result = Check(
+            """
+            [HarmonyPatch(typeof(Npc), "Hit", typeof(int))] class Fits { static int Postfix(int value, Npc __instance, int damage) => value; }
+            [HarmonyPatch(typeof(Npc), "Hit", typeof(int))] class Rest { static int Postfix(int value, int gone) => value; }
+            [HarmonyPatch(typeof(Npc), "Greet")] class Wrong { static string Postfix(string value) => value; }
+            [HarmonyPatch(typeof(Npc), "Hit", typeof(int))] class Before { static bool Prefix(bool value) => value; }
+            """
+        );
+        Assert.Equal(
+            [
+                "patch Before.Prefix: no parameter named value in Npc.Hit(System.Int32)",
+                "patch Rest.Postfix: no parameter named gone in Npc.Hit(System.Int32)",
+                "patch Wrong.Postfix: the result is System.String in the patch, but System.Void in Npc.Greet",
+            ],
+            Texts(result)
+        );
+    }
+
+    [Fact]
+    public void RespectsRenamedParameters()
+    {
+        var result = Check(
+            """
+            [HarmonyPatch(typeof(Npc), "Hit", typeof(int))]
+            class OnParameter
+            {
+                static void Prefix(
+                    [HarmonyArgument("damage")] int a, [HarmonyArgument(0)] int b, [HarmonyArgument("__instance")] Npc c,
+                    [HarmonyArgument("___secret")] int d, [HarmonyArgument(9)] int damage) { }
+            }
+            [HarmonyPatch(typeof(Npc), "Hit", typeof(int)), HarmonyArgument("amount", "damage")]
+            class OnClass
+            {
+                static void Prefix(int amount) { }
+                [HarmonyArgument("self", "__instance")] static void Postfix(Npc self, int amount) { }
+            }
+            [HarmonyPatch(typeof(Npc), "Hit", typeof(int)), HarmonyArgument(0, "amount")]
+            class Wrong
+            {
+                static void Prefix([HarmonyArgument("gone")] int damage) { }
+                static void Postfix([HarmonyArgument(3)] int value, int amount) { }
+                static void Finalizer([HarmonyArgument("__instance", ArgumentMode.Original)] Npc exact) { }
+            }
+            """
+        );
+        Assert.Equal(
+            [
+                "patch Wrong: no parameter named __instance in Npc.Hit(System.Int32)",
+                "patch Wrong: no parameter named amount in Npc.Hit(System.Int32)",
+                "patch Wrong: no parameter named gone in Npc.Hit(System.Int32)",
+                "patch Wrong: no parameter number 3 in Npc.Hit(System.Int32)",
+            ],
+            Texts(result)
         );
     }
 

@@ -240,7 +240,9 @@ internal sealed class ModCheck
 
         string shown =
             $"{target.Type}.{target.MethodName}"
-            + (target.Arguments is null ? "" : $"({string.Join(", ", target.Arguments)})");
+            + (
+                target.ParameterTypes is null ? "" : $"({string.Join(", ", target.ParameterTypes)})"
+            );
         string? assembly = target.Assembly ?? FindAssembly(target.Type);
         if (assembly is null || !_references.Has(assembly))
         {
@@ -257,7 +259,7 @@ internal sealed class ModCheck
         [
             .. (type?.Methods ?? []).Where(method =>
                 method.Name == target.MethodName
-                && (target.Arguments is null || Takes(method, target.Arguments))
+                && (target.ParameterTypes is null || Takes(method, target.ParameterTypes))
             ),
         ];
         if (methods.Length == 0 && namesOnly)
@@ -278,9 +280,24 @@ internal sealed class ModCheck
         }
 
         foreach (var patch in hook.Methods.Where(HarmonyHook.TakesGameValues))
+            CheckPatch(hook, shown, method, patch, namesOnly);
+    }
+
+    private void CheckPatch(
+        HarmonyHook hook,
+        string shown,
+        MethodDefinition method,
+        MethodDefinition patch,
+        bool namesOnly
+    )
+    {
+        var result = HarmonyHook.ResultParameter(patch);
+        foreach (var parameter in patch.Parameters)
         {
-            foreach (var parameter in patch.Parameters)
-                CheckParameter(hook, shown, method, parameter, namesOnly);
+            if (parameter == result)
+                CheckType(hook, shown, method, "the result", parameter, method.ReturnType);
+            else
+                CheckParameter(hook, shown, method, patch, parameter, namesOnly);
         }
     }
 
@@ -288,14 +305,19 @@ internal sealed class ModCheck
         HarmonyHook hook,
         string shown,
         MethodDefinition method,
+        MethodDefinition patch,
         ParameterDefinition parameter,
         bool namesOnly
     )
     {
         TypeReference? given;
-        string missing = $"no parameter named {parameter.Name} in {shown}";
-        switch (parameter.Name)
+        var (wanted, isExact) = HarmonyArgument.NameFor(patch, parameter, method);
+        string missing = $"no parameter named {wanted} in {shown}";
+        switch (wanted)
         {
+            case var _ when isExact:
+                given = FindParameter(method, wanted);
+                break;
             case "__state"
             or "__runOriginal"
             or "__args"
@@ -323,28 +345,47 @@ internal sealed class ModCheck
                 break;
             case { } name
                 when name.StartsWith("__", StringComparison.Ordinal)
-                    && int.TryParse(name[2..], CultureInfo.InvariantCulture, out int index):
+                    && int.TryParse(
+                        name[2..],
+                        NumberStyles.None,
+                        CultureInfo.InvariantCulture,
+                        out int index
+                    ):
                 given =
                     index < method.Parameters.Count ? method.Parameters[index].ParameterType : null;
                 missing = $"no parameter number {index} in {shown}";
                 break;
             default:
-                given = method
-                    .Parameters.FirstOrDefault(item => item.Name == parameter.Name)
-                    ?.ParameterType;
+                given = FindParameter(method, wanted);
                 break;
         }
 
-        string wanted = Plain(parameter.ParameterType);
         if (given is null)
             _problems.TryAdd($"patch {hook.Name}: {missing}", method.Module.Assembly.Name.Name);
-        else if (Fits(given, wanted) is not { } fits)
+        else
+            CheckType(hook, shown, method, parameter.Name, parameter, given);
+    }
+
+    private static TypeReference? FindParameter(MethodDefinition method, string name) =>
+        method.Parameters.FirstOrDefault(item => item.Name == name)?.ParameterType;
+
+    private void CheckType(
+        HarmonyHook hook,
+        string shown,
+        MethodDefinition method,
+        string name,
+        ParameterDefinition parameter,
+        TypeReference given
+    )
+    {
+        string wanted = Plain(parameter.ParameterType);
+        if (Fits(given, wanted) is not { } fits)
             _cannotCheck.Add(
-                $"patch {hook.Name}: {parameter.Name} is {wanted} in the patch and {Plain(given)} in {shown}. A base type is missing from the references, so these can't be compared"
+                $"patch {hook.Name}: {name} is {wanted} in the patch and {Plain(given)} in {shown}. A base type is missing from the references, so these can't be compared"
             );
         else if (!fits)
             _problems.TryAdd(
-                $"patch {hook.Name}: {parameter.Name} is {wanted} in the patch, but {Plain(given)} in {shown}",
+                $"patch {hook.Name}: {name} is {wanted} in the patch, but {Plain(given)} in {shown}",
                 method.Module.Assembly.Name.Name
             );
     }

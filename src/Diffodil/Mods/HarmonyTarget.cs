@@ -39,6 +39,13 @@ internal sealed record HarmonyTarget(
             _ => Member,
         };
 
+    /// <summary>
+    /// The types of the parameters, or null when the attributes don't name them. Without types, Harmony takes the constructor
+    /// without parameters and never looks at the others.
+    /// </summary>
+    public IReadOnlyList<string>? ParameterTypes =>
+        MethodType == HarmonyMethodType.Constructor ? Arguments ?? [] : Arguments;
+
     /// <summary>Adds what a more specific attribute says, as Harmony does for a method inside a patch class.</summary>
     public HarmonyTarget With(HarmonyTarget inner) =>
         new(
@@ -117,7 +124,8 @@ internal sealed record HarmonyTarget(
             : plain;
     }
 
-    private sealed class ArgumentReader(byte[] blob)
+    /// <summary>Reads the raw arguments of an attribute in their order.</summary>
+    internal sealed class ArgumentReader(byte[] blob)
     {
         // The arguments follow a two-byte prolog.
         private int _position = 2;
