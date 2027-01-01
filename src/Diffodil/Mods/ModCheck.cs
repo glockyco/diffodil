@@ -45,14 +45,15 @@ internal sealed class ModCheck
     /// Whether a file is a .NET assembly that uses the game's code. A mod's folder can also hold libraries. A damaged assembly
     /// counts, so that the check reports it.
     /// </summary>
-    public static bool UsesGame(string path)
+    /// <param name="assemblies">The game's other assemblies, with or without .dll.</param>
+    public static bool UsesGame(string path, IReadOnlyList<string>? assemblies = null)
     {
         if (!AssemblyFile.HoldsNet(path))
             return false;
         try
         {
             using var module = AssemblyFile.Open(path, new ReaderParameters(), AssemblyPart.Header);
-            return module.AssemblyReferences.Any(item => item.Name == GameAssembly);
+            return GameReferences(module, assemblies).Any();
         }
         catch (UserErrorException)
         {
@@ -60,7 +61,27 @@ internal sealed class ModCheck
         }
     }
 
-    public static ModCheckResult Run(string path, ReferenceFolder references)
+    /// <summary>The game's own assemblies that a mod uses.</summary>
+    private static IEnumerable<string> GameReferences(
+        ModuleDefinition module,
+        IReadOnlyList<string>? assemblies
+    ) =>
+        module
+            .AssemblyReferences.Select(item => item.Name)
+            .Where(name =>
+                name == GameAssembly
+                || (assemblies ?? []).Any(item =>
+                    item.Equals(name, StringComparison.OrdinalIgnoreCase)
+                    || item.Equals(name + ".dll", StringComparison.OrdinalIgnoreCase)
+                )
+            );
+
+    /// <param name="assemblies">The game's other assemblies, with or without .dll.</param>
+    public static ModCheckResult Run(
+        string path,
+        ReferenceFolder references,
+        IReadOnlyList<string>? assemblies = null
+    )
     {
         if (!File.Exists(path))
             throw new UserErrorException($"The mod was not found: {path}");
@@ -95,6 +116,14 @@ internal sealed class ModCheck
                     $"{Path.GetFileName(path)} uses {GameAssembly}, which the reference folders don't have. Name the game's <name>_Data/Managed folder under [game] references in diffodil.toml, or MelonLoader/Il2CppAssemblies for an IL2CPP game."
                 );
             ModCheck check = new(module, references);
+            foreach (string name in GameReferences(module, assemblies))
+            {
+                if (!references.Has(name))
+                    check._cannotCheck.Add(
+                        $"everything from {name}, which the reference folders don't have"
+                    );
+            }
+
             int members = check.CheckReferences();
             int hooks = check.CheckHooks();
             check.CheckStrings();

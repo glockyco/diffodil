@@ -362,6 +362,22 @@ public sealed class ModCheckTests : IDisposable
     }
 
     [Fact]
+    public void ChecksAModThatUsesOnlyAnotherAssemblyOfTheGame()
+    {
+        foreach (string build in new[] { "builds/1", "builds/2" })
+            _folder.Compile(build, "Assembly-CSharp", Game);
+        string core = _folder.Compile(
+            "builds/1",
+            "Game.Core",
+            "public class Bank { public int Gold; }"
+        );
+        _folder.Compile("builds/2", "Game.Core", "public class Bank { }");
+        _folder.Compile("mods", "Mod", "class Use { int A(Bank bank) => bank.Gold; }", core);
+        var mod = Assert.Single(CheckProject("game.assemblies = [\"Game.Core\"]").Mods);
+        Assert.Equal(["System.Int32 Bank::Gold is missing"], mod.Problems);
+    }
+
+    [Fact]
     public void ListsAProblemWithAnInstalledAssemblyAsNew()
     {
         string old = _folder.Compile("full", "Assembly-CSharp", Game + "public class Older { }");

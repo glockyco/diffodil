@@ -356,12 +356,13 @@ internal sealed class Checker
 
     private void CheckMods(BuildFolder? older, BuildFolder newer)
     {
+        var assemblies = _project.Game.Assemblies;
         (string Path, string Name)[] mods =
         [
             .. ModNames
                 .Of(_project.Mods?.Find(_project.Root) ?? [])
                 .Select(mod => (Path: Path.Combine(_project.Root, mod.File), mod.Name))
-                .Where(mod => ModCheck.UsesGame(mod.Path)),
+                .Where(mod => ModCheck.UsesGame(mod.Path, assemblies)),
         ];
         if (mods.Length == 0)
             return;
@@ -369,7 +370,7 @@ internal sealed class Checker
         using var before = older is null || RunsNative(older) ? null : References(older);
         foreach (var (mod, name) in mods)
         {
-            var result = ModCheck.Run(mod, after);
+            var result = ModCheck.Run(mod, after, assemblies);
             // The old build holds only the game's own code. Other assemblies come from the installed game, where the update
             // already changed them, so a problem with those can be new.
             string[] known = before is null
@@ -377,7 +378,7 @@ internal sealed class Checker
                 :
                 [
                     .. ModCheck
-                        .Run(mod, before)
+                        .Run(mod, before, assemblies)
                         .Problems.Where(problem =>
                             problem.Assembly is null || before.IsFrom(problem.Assembly, older!.Path)
                         )
