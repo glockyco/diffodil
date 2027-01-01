@@ -98,12 +98,51 @@ public sealed class KeepTests : IDisposable
 
     [Theory]
     [InlineData(1026)]
-    [InlineData(6)]
+    [InlineData(1030)]
     public void RefusesAnUnfinishedUpdate(int flags)
     {
         Manifest("100", flags);
         Assert.Throws<UserErrorException>(() => Keep());
         Assert.False(Directory.Exists(_folder.At("store")));
+    }
+
+    /// <summary>The last moment to save a build is while Steam knows a newer one and hasn't started to install it.</summary>
+    [Fact]
+    public void KeepsAGameThatWaitsForItsUpdate()
+    {
+        Manifest("100", 6);
+        Assert.True(Keep().Added);
+    }
+
+    [Theory]
+    [InlineData("game")]
+    [InlineData("game/Game.app")]
+    public void KeepsAMonoGameForMacOs(string folder)
+    {
+        Directory.Delete(_folder.At("game", "Game_Data"), recursive: true);
+        _folder.Write("game/Game.app/Contents/Resources/Data/Managed/Assembly-CSharp.dll", "code");
+        _folder.Write(
+            "game/Game.app/Contents/Resources/Data/globalgamemanagers",
+            "\0\0\u00162019.4.41f1\0"
+        );
+        BuildKeeper.Keep(_folder.At(folder), _folder.At("app.acf"), _folder.At("store"), []);
+        Assert.Equal("2019.4.41f1", BuildInfo.Read(_folder.At("store", "100"))!.UnityVersion);
+    }
+
+    [Theory]
+    [InlineData(
+        "Game.app/Contents/Resources/Data",
+        "Game.app/Contents/Frameworks/GameAssembly.dylib",
+        "macOS"
+    )]
+    [InlineData("Game_Data", "GameAssembly.so", "Linux")]
+    public void SaysWhichIl2CppGamesItCannotRead(string data, string code, string system)
+    {
+        Directory.Delete(_folder.At("game", "Game_Data"), recursive: true);
+        _folder.Write($"game/{data}/il2cpp_data/Metadata/global-metadata.dat", "metadata");
+        _folder.Write($"game/{code}", "native");
+        var error = Assert.Throws<UserErrorException>(() => Keep());
+        Assert.Contains($"IL2CPP game for {system}", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

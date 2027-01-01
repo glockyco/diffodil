@@ -12,8 +12,9 @@ internal sealed partial record AppManifest(
     int StateFlags
 )
 {
-    /// <summary>The state of an app that is completely installed and that Steam isn't changing.</summary>
+    // Installed completely, and the same with an update that Steam hasn't started. The old files are untouched until then.
     private const int FullyInstalled = 4;
+    private const int UpdateRequired = 2;
 
     public static AppManifest Read(string path)
     {
@@ -38,9 +39,9 @@ internal sealed partial record AppManifest(
 
     public void RequireFinishedUpdate()
     {
-        if (StateFlags != FullyInstalled)
+        if ((StateFlags & ~UpdateRequired) != FullyInstalled)
             throw new UserErrorException(
-                $"Steam has not finished updating {Name} (StateFlags {StateFlags} instead of {FullyInstalled})."
+                $"Steam is still installing or updating {Name} (StateFlags {StateFlags} instead of {FullyInstalled}). Run the command again when it is finished."
             );
     }
 

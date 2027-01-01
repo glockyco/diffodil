@@ -13,10 +13,16 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
         string[] dataFolders = [.. DataFolders(gameDirectory)];
         if (dataFolders is not [string data])
             throw new UserErrorException(
-                $"Expected one folder ending in _Data in {gameDirectory}, but found {dataFolders.Length}."
+                dataFolders.Length == 0
+                    ? $"There is no Unity game in {gameDirectory}."
+                    : $"There are several Unity games in {gameDirectory}: {string.Join(", ", dataFolders.Select(folder => Path.GetRelativePath(gameDirectory, folder)))}."
             );
 
         string native = Path.Combine(gameDirectory, BuildFolder.NativeBinary);
+        if (!File.Exists(native) && OtherSystem(gameDirectory, data) is { } system)
+            throw new UserErrorException(
+                $"The game in {gameDirectory} is an IL2CPP game for {system}. Only the Windows version of an IL2CPP game can be compared."
+            );
         string[] metadataFolders = [data, gameDirectory]; // Since Unity 7, il2cpp_data lies beside the program.
         string? metadata = metadataFolders
             .Select(folder =>
@@ -28,7 +34,9 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
         if (File.Exists(native) && metadata is not null)
         {
             if (assemblies.Count > 0)
-                throw new UserErrorException("--assembly works only for a Mono game.");
+                throw new UserErrorException(
+                    "assemblies under [game] in diffodil.toml works only for a Mono game."
+                );
             files.AddRange([native, metadata]);
         }
         else if (File.Exists(Path.Combine(managed, BuildFolder.MainAssembly)))
@@ -55,13 +63,44 @@ internal sealed partial record GameInstall(IReadOnlyList<string> CodeFiles, stri
         return new GameInstall(files, ReadUnityVersion(Path.Combine(data, "globalgamemanagers")));
     }
 
-    /// <summary>The folders such as Game_Data. Unity 7 puts il2cpp_data beside them, which is another thing.</summary>
+    public static bool IsUnity(string gameDirectory)
+    {
+        try
+        {
+            Find(gameDirectory, []);
+            return true;
+        }
+        catch (UserErrorException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// The folders such as Game_Data, or Game.app/Contents/Resources/Data on macOS. Unity 7 puts il2cpp_data beside them,
+    /// which is another thing.
+    /// </summary>
     public static IEnumerable<string> DataFolders(string gameDirectory) =>
         Directory
             .EnumerateDirectories(gameDirectory, "*_Data")
             .Where(folder =>
                 !Path.GetFileName(folder).Equals("il2cpp_data", StringComparison.OrdinalIgnoreCase)
+            )
+            .Concat(
+                (
+                    gameDirectory.EndsWith(".app", StringComparison.Ordinal)
+                        ? [gameDirectory]
+                        : Directory.EnumerateDirectories(gameDirectory, "*.app")
+                )
+                    .Select(app => Path.Combine(app, "Contents", "Resources", "Data"))
+                    .Where(Directory.Exists)
             );
+
+    /// <summary>The system of an IL2CPP game whose machine code can't be read, or null.</summary>
+    private static string? OtherSystem(string gameDirectory, string data) =>
+        File.Exists(Path.Combine(gameDirectory, "GameAssembly.so")) ? "Linux"
+        : File.Exists(Path.Combine(data, "..", "..", "Frameworks", "GameAssembly.dylib")) ? "macOS"
+        : null;
 
     /// <summary>Unity writes its version near the start of the file.</summary>
     private static string? ReadUnityVersion(string path)
